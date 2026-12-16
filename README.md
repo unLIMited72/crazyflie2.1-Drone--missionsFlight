@@ -380,13 +380,11 @@ K = [[94.9075, 0, 82.1223], [0, 94.9882, 82.0845], [0, 0, 1]]   D = [-0.07975, 0
 
 ## 기여자
 
-<table>
-  <tr>
-    <td align="center"><a href="https://github.com/unLIMited72"><img src="https://github.com/unLIMited72.png" width="90" alt="unLIMited72"/><br/><sub><b>unLIMited72</b></sub></a><br/>프로젝트 리드</td>
-    <td align="center"><a href="https://github.com/username1214"><img src="https://github.com/username1214.png" width="90" alt="username1214"/><br/><sub><b>이건우</b></sub></a><br/><a href="https://github.com/username1214">@username1214</a></td>
-    <td align="center"><a href="https://github.com/Carrot1ike"><img src="https://github.com/Carrot1ike.png" width="90" alt="Carrot1ike"/><br/><sub><b>박차니</b></sub></a><br/><a href="https://github.com/Carrot1ike">@Carrot1ike</a></td>
-  </tr>
-</table>
+| GitHub | 담당 |
+|---|---|
+| [@unLIMited72](https://github.com/unLIMited72) | 프로젝트 리드, 시뮬레이션 환경 구성, 유도·제어 (경로 추종, 이륙·착륙, 미션 조정) |
+| [@Carrot1ike](https://github.com/Carrot1ike) | M2 링 및 장애물 인지, 링·게이트 통과 |
+| [@username1214](https://github.com/username1214) | ArUco 마커 인지, 문서 작성 및 자료 정리 |
 
 ## 라이선스
 
