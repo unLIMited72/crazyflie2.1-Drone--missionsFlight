@@ -1,0 +1,230 @@
+diff --git a/src/deck/drivers/src/flowdeck_v1v2.c b/src/deck/drivers/src/flowdeck_v1v2.c
+index c0f0a53..bd65fa3 100755
+--- a/src/deck/drivers/src/flowdeck_v1v2.c
++++ b/src/deck/drivers/src/flowdeck_v1v2.c
+@@ -30,6 +30,7 @@
+ #include "log.h"
+ #include "param.h"
+ #include "pmw3901.h"
++#include "dd_health.h"
+ #include "sleepus.h"
+ 
+ #include "stabilizer_types.h"
+@@ -87,13 +88,17 @@ static void flowdeckTask(void *param)
+   while(1) {
+     vTaskDelay(10);
+ 
+-    pmw3901ReadMotion(NCS_PIN, &currentMotion);
++    const bool readOk = pmw3901ReadMotion(NCS_PIN, &currentMotion);
+ 
+     // Flip motion information to comply with sensor mounting
+     // (might need to be changed if mounted differently)
+     int16_t accpx = -currentMotion.deltaY;
+     int16_t accpy = -currentMotion.deltaX;
+ 
++    // Observe the existing eligibility test; SPI completion does not prove that a sensor is connected.
++    const bool outlier = abs(accpx) >= OULIER_LIMIT || abs(accpy) >= OULIER_LIMIT;
++    ddHealthFlow(currentMotion.motion, readOk && !outlier && currentMotion.motion == 0xB0, outlier, !readOk);
++
+     // Outlier removal
+     if (abs(accpx) < OULIER_LIMIT && abs(accpy) < OULIER_LIMIT) {
+ 
+diff --git a/src/deck/drivers/src/zranger2.c b/src/deck/drivers/src/zranger2.c
+index d7ea5f4..9dca92a 100644
+--- a/src/deck/drivers/src/zranger2.c
++++ b/src/deck/drivers/src/zranger2.c
+@@ -40,6 +40,7 @@
+ 
+ #include "i2cdev.h"
+ #include "zranger2.h"
++#include "dd_health.h"
+ #include "vl53l1x.h"
+ 
+ #include "cf_math.h"
+@@ -59,27 +60,34 @@ static bool isInit;
+ 
+ NO_DMA_CCM_SAFE_ZERO_INIT static VL53L1_Dev_t dev;
+ 
+-static uint16_t zRanger2GetMeasurementAndRestart(VL53L1_Dev_t *dev)
++/* Preserve the existing range/gating policy on successful API reads.
++ * On API failure, report invalid and do not consume an uninitialized range. */
++static bool zRanger2GetMeasurementAndRestart(VL53L1_Dev_t *dev, uint16_t *range)
+ {
+-    VL53L1_Error status = VL53L1_ERROR_NONE;
+-    VL53L1_RangingMeasurementData_t rangingData;
+-    uint8_t dataReady = 0;
+-    uint16_t range;
+-
+-    while (dataReady == 0)
+-    {
+-        status = VL53L1_GetMeasurementDataReady(dev, &dataReady);
++    VL53L1_RangingMeasurementData_t data;
++    uint8_t ready = 0;
++    while (!ready) {
++        VL53L1_Error error = VL53L1_GetMeasurementDataReady(dev, &ready);
++        if (error != VL53L1_ERROR_NONE) {
++            ddHealthTof(255, false, true);
++            return false;
++        }
+         vTaskDelay(M2T(1));
+     }
+-
+-    status = VL53L1_GetRangingMeasurementData(dev, &rangingData);
+-    range = rangingData.RangeMilliMeter;
+-
+-    VL53L1_StopMeasurement(dev);
+-    status = VL53L1_StartMeasurement(dev);
+-    status = status;
+-
+-    return range;
++    VL53L1_Error error = VL53L1_GetRangingMeasurementData(dev, &data);
++    VL53L1_Error stopError = VL53L1_StopMeasurement(dev);
++    VL53L1_Error startError = VL53L1_StartMeasurement(dev);
++    bool apiError = error != VL53L1_ERROR_NONE || stopError != VL53L1_ERROR_NONE
++                    || startError != VL53L1_ERROR_NONE;
++    if (error != VL53L1_ERROR_NONE) {
++        ddHealthTof(255, false, true);
++        return false;
++    }
++    *range = data.RangeMilliMeter;
++    ddHealthTof(data.RangeStatus,
++                !apiError && data.RangeStatus == 0 && *range < RANGE_OUTLIER_LIMIT,
++                apiError);
++    return true;
+ }
+ 
+ void zRanger2Init(DeckInfo* info)
+@@ -131,7 +139,9 @@ void zRanger2Task(void* arg)
+   while (1) {
+     vTaskDelayUntil(&lastWakeTime, M2T(25));
+ 
+-    range_last = zRanger2GetMeasurementAndRestart(&dev);
++    if (!zRanger2GetMeasurementAndRestart(&dev, &range_last)) {
++      continue; // Keep previous range log; health explicitly marks the failure.
++    }
+     rangeSet(rangeDown, range_last / 1000.0f);
+ 
+     // check if range is feasible and push into the estimator
+diff --git a/src/drivers/interface/pmw3901.h b/src/drivers/interface/pmw3901.h
+index 18c0663..a235b46 100644
+--- a/src/drivers/interface/pmw3901.h
++++ b/src/drivers/interface/pmw3901.h
+@@ -71,7 +71,7 @@ bool pmw3901Init(const deckPin_t csPin);
+  * @param csPin   Chip Select pin as defined in deck pinout driver.
+  * @param motion  A filled in motionBurst_t structure with the latest motion information
+  */
+-void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion);
++bool pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion);
+ 
+ 
+ #endif /* PMW3901_H_ */
+diff --git a/src/drivers/src/pmw3901.c b/src/drivers/src/pmw3901.c
+index 768c076..ec34ff3 100644
+--- a/src/drivers/src/pmw3901.c
++++ b/src/drivers/src/pmw3901.c
+@@ -215,16 +215,16 @@ bool pmw3901Init(const deckPin_t csPin)
+   return isInit;
+ }
+ 
+-void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
++bool pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
+ {
+   uint8_t address = 0x16;
+ 
+   spiBeginTransaction(SPI_BAUDRATE_2MHZ);
+   digitalWrite(csPin,LOW);
+   sleepus(50);
+-  spiExchange(1, &address, &address);
++  bool addressOk = spiExchange(1, &address, &address);
+   sleepus(50);
+-  spiExchange(sizeof(motionBurst_t), (uint8_t*)motion, (uint8_t*)motion);
++  bool dataOk = spiExchange(sizeof(motionBurst_t), (uint8_t*)motion, (uint8_t*)motion);
+   sleepus(50);
+   digitalWrite(csPin, HIGH);
+   spiEndTransaction();
+@@ -233,4 +233,5 @@ void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
+   uint16_t realShutter = (motion->shutter >> 8) & 0x0FF;
+   realShutter |= (motion->shutter & 0x0ff) << 8;
+   motion->shutter = realShutter;
++  return addressOk && dataOk;
+ }
+diff --git a/src/modules/src/Kbuild b/src/modules/src/Kbuild
+index 874f964..7587c60 100644
+--- a/src/modules/src/Kbuild
++++ b/src/modules/src/Kbuild
+@@ -58,3 +58,5 @@ obj-y += estimator/
+ obj-y += cpx/
+ obj-y += p2pDTR/
+ obj-y += outlierfilter/
++
++obj-y += dd_health.o
+diff --git a/src/modules/src/estimator/estimator_kalman.c b/src/modules/src/estimator/estimator_kalman.c
+index a42e345..fa23d79 100644
+--- a/src/modules/src/estimator/estimator_kalman.c
++++ b/src/modules/src/estimator/estimator_kalman.c
+@@ -61,6 +61,7 @@
+ #include "kalman_core.h"
+ #include "kalman_core_params_defaults.h"
+ #include "kalman_supervisor.h"
++#include "dd_health.h"
+ 
+ #include "FreeRTOS.h"
+ #include "queue.h"
+@@ -265,7 +266,9 @@ static void kalmanTask(void* parameters) {
+       STATS_CNT_RATE_EVENT(&finalizeCounter);
+     }
+ 
+-    if (! kalmanSupervisorIsStateWithinBounds(&coreData)) {
++    const bool withinBounds = kalmanSupervisorIsStateWithinBounds(&coreData);
++    ddHealthEkfBounds(withinBounds);
++    if (!withinBounds) {
+       resetEstimation = true;
+ 
+       if (nowMs > warningBlockTimeMs) {
+@@ -334,12 +337,14 @@ static void updateQueuedMeasurements(const uint32_t nowMs, const bool quadIsFlyi
+         break;
+       case MeasurementTypeTOF:
+         kalmanCoreUpdateWithTof(&coreData, &m.data.tof);
++        ddHealthTofProcessed();
+         break;
+       case MeasurementTypeAbsoluteHeight:
+         kalmanCoreUpdateWithAbsoluteHeight(&coreData, &m.data.height);
+         break;
+       case MeasurementTypeFlow:
+         kalmanCoreUpdateWithFlow(&coreData, &m.data.flow, &gyroLatest);
++        ddHealthFlowProcessed();
+         break;
+       case MeasurementTypeYawError:
+         kalmanCoreUpdateWithYawError(&coreData, &m.data.yawError);
+@@ -386,6 +391,7 @@ void estimatorKalmanInit(void)
+ 
+   uint32_t nowMs = T2M(xTaskGetTickCount());
+   kalmanCoreInit(&coreData, &coreParams, nowMs);
++  ddHealthEkfReset();
+ }
+ 
+ bool estimatorKalmanTest(void)
+diff --git a/src/modules/src/supervisor.c b/src/modules/src/supervisor.c
+index a24a7e3..648cadb 100644
+--- a/src/modules/src/supervisor.c
++++ b/src/modules/src/supervisor.c
+@@ -537,7 +537,11 @@ static supervisorConditionBits_t updateAndPopulateConditions(SupervisorMem_t* th
+   return conditions;
+ }
+ 
++/* Observed permissions and combined emergency condition, never control inputs. */
++static uint8_t ddSafetyFlags;
+ static void updateLogData(SupervisorMem_t* this, const supervisorConditionBits_t conditions) {
++  ddSafetyFlags = (supervisorAreMotorsAllowedToRun() ? 1u : 0u)
++      | ((conditions & SUPERVISOR_CB_EMERGENCY_STOP) ? 2u : 0u);
+   this->canFly = supervisorCanFly();
+   this->isFlying = (this->state == supervisorStateFlying) || (this->state == supervisorStateWarningLevelOut);
+   this->isTumbled = (conditions & SUPERVISOR_CB_IS_TUMBLED) != 0;
+@@ -766,3 +770,7 @@ PARAM_ADD(PARAM_UINT16 | PARAM_PERSISTENT, spinupTimeout, &armingSpinupTimeoutDu
+ PARAM_ADD(PARAM_FLOAT | PARAM_PERSISTENT, crashDetectGs, &crashDetectionGs)
+ 
+ PARAM_GROUP_STOP(supervisor)
++
++LOG_GROUP_START(ddSafety)
++LOG_ADD(LOG_UINT8, flags, &ddSafetyFlags)
++LOG_GROUP_STOP(ddSafety)

@@ -1,0 +1,10 @@
+{
+  "log": 584,
+  "param": 336,
+  "config_identical": true,
+  "host_identical": true,
+  "flow_math_identical": true,
+  "kalman_core_identical": true,
+  "supervisor_and_health_identical": true
+}
+PASS: full telemetry/parameter interface and protected source compatibility

@@ -1,0 +1,48 @@
+{
+  "name": "baseline_v2",
+  "base_commit": "d794c5ca081d19aa1e1bbcb6fd4a3711784fb8b1",
+  "original_bin_sha256": "2969147bef30fe1331ff321de9b849a771089bdfc6ca289c7d575eed0937505c",
+  "changed_sources": [
+    "bindings/setup.py",
+    "src/deck/drivers/src/zranger2.c",
+    "src/modules/interface/kalman_core/mm_tof.h",
+    "src/modules/interface/kalman_core/tof_guard.h",
+    "src/modules/src/estimator/estimator_kalman.c",
+    "src/modules/src/kalman_core/Kbuild",
+    "src/modules/src/kalman_core/mm_tof.c",
+    "src/modules/src/kalman_core/tof_guard.c"
+  ],
+  "config_identical_to_baseline": true,
+  "logs": 584,
+  "params": 336,
+  "native_scenarios": 26,
+  "host_tests": 8,
+  "memory_bytes": {
+    "flash": 311768,
+    "ram": 103364,
+    "ccm": 55640
+  },
+  "memory_delta_vs_original_artifact": {
+    "flash": 1152,
+    "ram": 52,
+    "ccm": 0
+  },
+  "toolchain": "arm-none-eabi-gcc 10.3.1 20210621",
+  "hardware_validation": "NOT PERFORMED",
+  "flash_executed": false,
+  "artifacts": {
+    "cf2.bin": {
+      "bytes": 312224,
+      "sha256": "501d8393695d6b95b44b8f181a5d7f6d93017109ba4736a596ae712a44e24bcb"
+    },
+    "cf2.elf": {
+      "bytes": 5306312,
+      "sha256": "0bbbfe4ee4d07ff4f4756ff79be183e2f014b7d55039db488b6fa23b8f612c81"
+    },
+    "build.config": {
+      "bytes": 4597,
+      "sha256": "4f44c14672569e7c841f0b94f70781e519d2fba81cd46878de7ac98b3778dd3b"
+    }
+  },
+  "description": "Telemetry baseline + ToF transient guard v1"
+}

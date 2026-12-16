@@ -1,0 +1,77 @@
+version: 1
+frame_id: arena
+units: m_rad_s
+vehicle:
+  model: Crazyflie 2.1
+  decks:
+  - Flow Deck v2
+  - AI-deck 1.1
+  dimensions_verified: false
+bounds:
+- - 0
+  - 0
+  - 0
+- - 4
+  - 5
+  - 3
+survey_confirmed: false
+regions:
+- id: M1
+  bounds:
+  - - 0
+    - 0
+  - - 4
+    - 5
+limits:
+  body_radius: 0.12
+  margin: 0.05
+  map_error: 0.3
+  speed: 0.2
+  acceleration: 0.2
+  yaw_rate: 0.4
+  yaw_acceleration: 0.8
+  dt: 0.05
+  grid: 0.25
+camera:
+  dictionary: DICT_4X4_50
+  verified: false
+  horizontal_fov: 1.0
+  vertical_fov: 1.0
+  min_range: 0.3
+  max_range: 2.0
+registration:
+  local_origin:
+  - 0
+  - 0
+  - 0
+  arena_origin: &id001
+  - 1.0
+  - 2.0
+  - 1.0
+  yaw: 0.0
+  epoch: 0
+  verified: false
+objects:
+- id: start
+  kind: start
+  position: *id001
+  yaw: 0.0
+  measured: false
+- id: marker0
+  kind: marker
+  marker_id: 0
+  position:
+  - 3.0
+  - 2.0
+  - 1.3
+  normal:
+  - -1
+  - 0
+  - 0
+  code_size: 0.16
+  print_size: 0.2
+  standoff: 1.0
+  measured: false
+sequence:
+- mission: M1
+  object: marker0

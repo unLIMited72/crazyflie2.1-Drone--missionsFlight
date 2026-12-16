@@ -1,0 +1,26 @@
+PASS: START without fresh capability challenge rejected
+PASS: exact duplicate START idempotent without recapture
+PASS: changed duplicate rejected
+PASS: different active sequence rejected
+PASS: STOP followed by hover cannot restart output; disarm and latch
+PASS: raw override enabled during active landing faults
+PASS: queue overflow bounded flush and active stop
+PASS: old trigger rejected
+PASS: EKF reset faults without altering baseline estimator math
+PASS: foreign AppChannel traffic passed through
+PASS: malformed packets never activate
+PASS: PWM saturation faults before output applied
+PASS: profile1 12 bridge scenarios
+PASS: START without fresh capability challenge rejected
+PASS: exact duplicate START idempotent without recapture
+PASS: changed duplicate rejected
+PASS: different active sequence rejected
+PASS: STOP followed by hover cannot restart output; disarm and latch
+PASS: raw override enabled during active landing faults
+PASS: queue overflow bounded flush and active stop
+PASS: old trigger rejected
+PASS: EKF reset faults without altering baseline estimator math
+PASS: foreign AppChannel traffic passed through
+PASS: malformed packets never activate
+PASS: PWM saturation faults before output applied
+PASS: profile2 12 bridge scenarios

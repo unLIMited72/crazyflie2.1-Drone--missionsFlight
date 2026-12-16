@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$root/src/cf_mission1${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m cf_mission1.sequence --settings "$root/scenarios/marker0_approach/replanned_20261117/settings.field.json" --policy "$root/config/m1_sequence.json" "$@"

@@ -1,0 +1,37 @@
+PASS: log endpoints, table value and monotonic curve
+PASS: low collective preserves mean, allocates differential RP first and reduces yaw
+PASS: 10000 mixer allocations bounded and mean preserved
+PASS: raw motor override rejects entry
+PASS: unsupported controller rejected
+PASS: invalid estimator rejected
+PASS: disarmed entry rejected
+PASS: NaN configuration rejected
+PASS: single capture and active retrigger rejected
+PASS: STOP, supervisor, override, reset and attitude fault latch with no restart
+PASS: missed control deadline stops, never skips into later pulse
+PASS: pad edge jump cannot become trusted descent velocity
+PASS: A exact curve through tick wrap and latched complete
+PASS: profile1 13 scenarios
+PASS: log endpoints, table value and monotonic curve
+PASS: low collective preserves mean, allocates differential RP first and reduces yaw
+PASS: 10000 mixer allocations bounded and mean preserved
+PASS: raw motor override rejects entry
+PASS: unsupported controller rejected
+PASS: invalid estimator rejected
+PASS: disarmed entry rejected
+PASS: NaN configuration rejected
+PASS: single capture and active retrigger rejected
+PASS: STOP, supervisor, override, reset and attitude fault latch with no restart
+PASS: missed control deadline stops, never skips into later pulse
+PASS: pad edge jump cannot become trusted descent velocity
+PASS: B requires explicit calibration confirmation
+PASS: 35g 150 percent rejected for insufficient calibrated model thrust
+PASS: already rapid descent without stopping distance rejected
+PASS: B range loss stops instead of blind timed flare
+PASS: battery/thrust headroom loss stops
+PASS: near distance and zero velocity alone do not assert contact
+PASS: contact requires height, velocity, impact and persistence
+PASS: unconfirmed contact timeout is fault, not successful landing
+simulation phase=6 reason=0 h=0.000000 v=0.000000 elapsed=2035
+PASS: idealized point mass traverses reduction, brake, settle, confirmed stop
+PASS: profile2 21 scenarios

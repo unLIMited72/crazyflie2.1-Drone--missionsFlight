@@ -1,0 +1,25 @@
+make[1]: Entering directory '$WORKSPACE/crazyflie_firmware/baseline_landing/firmware/build_b'
+  Using .. as source for kernel
+  GEN     ./Makefile
+python3 ../tools/make/versionTemplate.py --crazyflie-base .. ../src/utils/src/version.vtpl src/utils/src/version_gen.c
+  CC      src/modules/src/controller/attitude_pid_controller.o
+  CC      src/utils/src/version_gen.o
+  LD      src/utils/src/version.o
+  LD      src/modules/src/controller/built-in.o
+  LD      src/utils/src/built-in.o
+  LD      src/modules/src/built-in.o
+  LD      src/utils/built-in.o
+  LD      src/modules/built-in.o
+  LD      src/built-in.o
+  LD      firmware
+  CHECK cf2.elf
+[94m336[0m parameters and [92m604[0m log vars in elf
+  COPY  cf2.hex
+  COPY  cf2.bin
+Build for the cf2 platform!
+Build 105:d794c5ca081d (2026.08 +105) [1;31mMODIFIED[m
+Version extracted from git
+Flash |  318568/1032192 (31%),  713624 free | text: 309680, data: 8888, ccmdata: 0
+RAM   |  103820/131072  (79%),   27252 free | bss: 94932, data: 8888
+CCM   |   55640/65536   (85%),    9896 free | ccmbss: 55640, ccmdata: 0
+make[1]: Leaving directory '$WORKSPACE/crazyflie_firmware/baseline_landing/firmware/build_b'

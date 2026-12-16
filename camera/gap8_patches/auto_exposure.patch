@@ -1,0 +1,20 @@
+--- manual/config.h
++++ auto_exposure/config.h
+@@ -131,7 +131,7 @@
+ // Himax auto-exposure
+ //  - 0: disabled
+ //  - 1: enabled [default]
+-#define HIMAX_AE (0)
++#define HIMAX_AE (1)
+ 
+ //// Himax manual exposure settings ////
+ // Image integration time [ms]
+@@ -150,7 +150,7 @@
+ #define HIMAX_FRAME_RATE    (60.0f)
+ 
+ // Print HIMAX configuration after acquiring the first frame (requires VERBOSE)
+-// #define HIMAX_CONFIG_DUMP_ONCE
++#define HIMAX_CONFIG_DUMP_ONCE
+ 
+ // Print register values every time they are read (requires VERBOSE)
+ // #define HIMAX_REG_DUMP

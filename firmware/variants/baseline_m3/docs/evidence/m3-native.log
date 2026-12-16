@@ -1,0 +1,36 @@
+PASS: M1/M2 bypass preserves v2 guard and Flow S/P bit-for-bit
+PASS: START requires explicit challenge; observations never activate M3
+PASS: exact START retry idempotent; altered retry rejected
+PASS: another session cannot steal active mission
+PASS: wrong target/invalid observation rejected
+PASS: stationary session rejects moving rover input
+PASS: unsupported rover turning fails closed
+PASS: pad ToF preserves world Z and centered static pad enables Flow
+PASS: equal drone/rover speed .5m/s with zero flow retains world .5m/s
+PASS: world rover velocity transforms into rotated body axes
+PASS: Flow uses actual .25m pad distance rather than world .51m
+PASS: both Flow outliers rejected before any S/P mutation
+PASS: mixed pad-edge footprint blocks both incompatible surface models
+PASS: ToF pad confirmation alone does not enable wide-footprint Flow
+PASS: near-pad5cm ToF remains usable but optical Flow below12cm is blocked
+PASS: stale observations cannot silently restore stationary-floor fusion
+PASS: lease expiry retains exposed-surface quarantine
+PASS: END on-pad quarantines; five floor-consistent samples release
+PASS: EKF reset while exposed locks instead of relabeling pad as floor
+PASS: known far-from-pad observations preserve v2 behavior and clean exit
+PASS: camera-derived XY velocity uses nonoverlapping observation pairs
+PASS: recent accepted Flow suppresses simultaneous camera velocity updates
+PASS: future and delayed external timestamps rejected
+PASS: duplicate/reordered observation sequence rejected
+PASS: timestamp wrap preserves freshness
+PASS: sequence wrap accepted
+PASS: queries do not keep observation lease alive
+PASS: malformed lengths fail closed
+PASS: 10000 malformed frames do not activate M3
+PASS: partial new pair preserves committed observation and confirmation without lease renewal
+PASS: invalid new PAD cannot resurrect earlier uncommitted observation
+PASS: invalid new MOTION cannot resurrect earlier uncommitted velocity
+PASS: M3 without usable surface observations never uses floor Flow
+PASS: poor quality PMW3901 input blocked in M3
+PASS: excessive drone tilt blocks horizontal pad approximation
+PASS: 35 M3 native scenarios

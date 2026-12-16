@@ -1,0 +1,8 @@
+{
+  "tools/dynamic_drone/a4/baseline/.config": "4f44c14672569e7c841f0b94f70781e519d2fba81cd46878de7ac98b3778dd3b",
+  "tools/dynamic_drone/a4/baseline/logs.json": "d202dc31684ac8003d24292c9b10209224143f6dca09b91e281a5e6669148c06",
+  "tools/dynamic_drone/a4/baseline/hardware_toc.csv": "64e78af4c38129f7f298a5f92d349404a6a9e95737211de35e23513263cc5948",
+  "tools/dynamic_drone/a4/baseline/cf2.bin": "2969147bef30fe1331ff321de9b849a771089bdfc6ca289c7d575eed0937505c",
+  "tools/dynamic_drone/a4/baseline/telemetry-source.tar.gz": "ee98e12642f4c9a26ef1f49d1ab4ededd7beb654983b70030e617a81b9da96ff",
+  "tools/dynamic_drone/a4/baseline/cf2.elf": "5d157b03e6df58aa22682893d825b697983c6298f586943c81734ecfadecfee7"
+}

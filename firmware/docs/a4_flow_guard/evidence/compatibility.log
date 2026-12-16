@@ -1,0 +1,17 @@
+A: 24 bytes @ 20 Hz
+B: 16 bytes @ 20 Hz
+C: 24 bytes @ 20 Hz
+D: 22 bytes @ 10 Hz
+E: 10 bytes @ 10 Hz
+F: 18 bytes @ 10 Hz
+G: 9 bytes @ 5 Hz
+H: 12 bytes @ 5 Hz
+I: 20 bytes @ 20 Hz
+J: 11 bytes @ 10 Hz
+K: 20 bytes @ 10 Hz
+L: 24 bytes @ 5 Hz
+PASS: all 584 ELF and hardware CSV names/types preserved; A-H AST unchanged
+PASS: total 611 logs, 27 new, 347 parameters
+A-H: 100 packets/s, 2385 bytes/s incl CRTP header, no RF overhead
+I-L: 45 packets/s, 1055 bytes/s incl CRTP header, no RF overhead
+PASS: Kalman core math, PID/Commander and baseline Supervisor source unchanged

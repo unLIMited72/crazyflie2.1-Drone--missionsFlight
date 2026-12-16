@@ -1,0 +1,25 @@
+image_width: 160
+image_height: 160
+camera_name: "HM01B0_AI_deck_160"
+distortion_model: "plumb_bob"
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [87.30783210267349, 0.0, 79.08162966582893, 0.0, 87.42029713885174, 81.11675018996863, 0.0, 0.0, 1.0]
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [-0.05001699354316039, -0.018279355423750993, 0.0, 0.0, 0.0]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [87.30783210267349, 0.0, 79.08162966582893, 0.0, 0.0, 87.42029713885174, 81.11675018996863, 0.0, 0.0, 0.0, 1.0, 0.0]
+calibration_status: "PROVISIONAL_RECAPTURE_REQUIRED"
+square_mm_assumed: 60.0
+model: "radial2_tangent_zero"
+training_rms_px: 0.133026480699964
+holdout_rms_px: 0.06833547926409468

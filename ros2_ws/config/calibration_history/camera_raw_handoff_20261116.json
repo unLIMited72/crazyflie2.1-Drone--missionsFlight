@@ -1,0 +1,94 @@
+{
+  "camera_name": "aideck_hm01b0_160",
+  "image_width": 160,
+  "image_height": 160,
+  "distortion_model": "plumb_bob",
+  "camera_matrix": {
+    "rows": 3,
+    "cols": 3,
+    "data": [
+      94.90754937879767,
+      0.0,
+      82.1223253865049,
+      0.0,
+      94.98818626699686,
+      82.0845015966378,
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  "distortion_coefficients": {
+    "rows": 1,
+    "cols": 5,
+    "data": [
+      -0.07975350147348141,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "rectification_matrix": {
+    "rows": 3,
+    "cols": 3,
+    "data": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  "projection_matrix": {
+    "rows": 3,
+    "cols": 4,
+    "data": [
+      94.90754937879767,
+      0.0,
+      82.1223253865049,
+      0.0,
+      0.0,
+      94.98818626699686,
+      82.0845015966378,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ]
+  },
+  "K": [
+    [
+      94.90754937879767,
+      0.0,
+      82.1223253865049
+    ],
+    [
+      0.0,
+      94.98818626699686,
+      82.0845015966378
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "D": [
+    -0.07975350147348141,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "status": "PROVISIONAL_CROSS_SESSION_DISAGREEMENT_UNRESOLVED",
+  "model": "radial1",
+  "training_rms_px": 0.1520162101181325,
+  "validation_rms_px": 0.20345543324947357,
+  "confidence_statement": "Numerical calibration reproducible, but focal/metric agreement across sessions unresolved; experimental candidate only."
+}

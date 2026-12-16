@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# ROS 2 / colcon
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Run outputs (flight logs, images, prepared bundles) — keep them out of git
+ros2_ws/results/
+ros2_ws/runs/
+ros2_ws/mission1_output.jsonl
+ros2_ws/drone_arena/outputs/*
+!ros2_ws/drone_arena/outputs/.gitkeep
+ros2_ws/drone_arena/backups/
+camera/calibration/live_calibration/
+camera/calibration/dataset/
+
+# Build artifacts / archives
+*.bin
+*.elf
+*.hex
+*.zip
+*.tar.gz
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

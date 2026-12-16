@@ -1,0 +1,72 @@
+{
+  "calibration_id": "aideck_160x160_20261116_validated_capture",
+  "status": "PROVISIONAL_REQUIRES_STABILITY_AND_METRIC_VALIDATION",
+  "platform": "Crazyflie 2.1 + AI-deck 1.1",
+  "stream": "NanoCockpit",
+  "image_width": 160,
+  "image_height": 160,
+  "image_domain": "camera_raw PNG geometry; no additional crop, flip, rotation or resize",
+  "distortion_model": "plumb_bob",
+  "fitted_model": "radial1",
+  "K": [
+    [
+      92.67435378941106,
+      0.0,
+      79.87387367802873
+    ],
+    [
+      0.0,
+      92.61620306598999,
+      80.5759853027277
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "D": [
+    -0.06966254417545603,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "distortion_order": [
+    "k1",
+    "k2",
+    "p1",
+    "p2",
+    "k3"
+  ],
+  "fixed_zero_coefficients": [
+    "k2",
+    "p1",
+    "p2",
+    "k3"
+  ],
+  "intrinsic_unit": "pixel",
+  "square_m": 0.06,
+  "inner_corners": [
+    5,
+    4
+  ],
+  "camera_axes": {
+    "x": "right",
+    "y": "down",
+    "z": "forward"
+  },
+  "camera_to_body": {
+    "convention": "p_body = R_BC @ p_camera + t_BC_m",
+    "R_BC": null,
+    "t_BC_m": null,
+    "status": "NOT_MEASURED"
+  },
+  "validation": {
+    "training_views": 64,
+    "validation_views": 16,
+    "training_rms_px": 0.12969641459715192,
+    "validation_rms_px": 0.11900321657041465,
+    "heldout_corner_rms_px": 0.13991538860277872
+  }
+}

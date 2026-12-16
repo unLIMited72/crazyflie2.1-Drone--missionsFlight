@@ -1,0 +1,94 @@
+{
+  "camera_name": "rectified_same_K",
+  "image_width": 160,
+  "image_height": 160,
+  "distortion_model": "plumb_bob",
+  "camera_matrix": {
+    "rows": 3,
+    "cols": 3,
+    "data": [
+      94.90754937879767,
+      0.0,
+      82.1223253865049,
+      0.0,
+      94.98818626699686,
+      82.0845015966378,
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  "distortion_coefficients": {
+    "rows": 1,
+    "cols": 5,
+    "data": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "rectification_matrix": {
+    "rows": 3,
+    "cols": 3,
+    "data": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  },
+  "projection_matrix": {
+    "rows": 3,
+    "cols": 4,
+    "data": [
+      94.90754937879767,
+      0.0,
+      82.1223253865049,
+      0.0,
+      0.0,
+      94.98818626699686,
+      82.0845015966378,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ]
+  },
+  "K": [
+    [
+      94.90754937879767,
+      0.0,
+      82.1223253865049
+    ],
+    [
+      0.0,
+      94.98818626699686,
+      82.0845015966378
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "D": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "status": "PROVISIONAL_CROSS_SESSION_DISAGREEMENT_UNRESOLVED",
+  "confidence_statement": "Numerical calibration reproducible, but focal/metric agreement across sessions unresolved; experimental candidate only.",
+  "image_domain": "rectified_same_K",
+  "cropped": false,
+  "source_calibration_status": "PROVISIONAL_CROSS_SESSION_DISAGREEMENT_UNRESOLVED"
+}

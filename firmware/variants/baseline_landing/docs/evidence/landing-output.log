@@ -1,0 +1,4 @@
+PASS: actual motorsStop and motorsSetRatio bodies force all four outputs zero for override0..3
+PASS: racing raw override cannot replace active landing output
+PASS: completed landing inhibit blocks later high output requests
+PASS: inactive PID unchanged; active integral held without clearing differential history

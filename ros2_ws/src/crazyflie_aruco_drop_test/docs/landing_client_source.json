@@ -1,0 +1,6 @@
+{
+  "source": "$WORKSPACE/crazyflie_firmware/baseline_landing/firmware/tools/landing/host/landing_client.py",
+  "sha256": "841bd20b66061438c159ae22c549a4621c81fe461bb51afcc68b1f8724a82b21",
+  "profile_used": "A",
+  "firmware_modified": false
+}

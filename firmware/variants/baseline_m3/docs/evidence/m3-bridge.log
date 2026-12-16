@@ -1,0 +1,4 @@
+PASS: foreign app passthrough, at most four dequeues per loop, nonblocking and rate limited reply
+PASS: queue overflow bounded drain and exposed surface quarantine
+PASS: queued stale packet rejected
+PASS: estimator reset preserves exposure lock

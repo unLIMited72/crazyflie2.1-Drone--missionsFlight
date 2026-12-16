@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "dynamic-drone-arena"
+version = "0.4.2"
+description = "Offline uncertain-map mission reference trajectory planner"
+requires-python = ">=3.10"
+dependencies = ["numpy", "PyYAML", "matplotlib"]
+[project.optional-dependencies]
+gui = ["PySide6"]
+test = ["pytest"]
+[project.scripts]
+arena-planner = "arena_planner.__main__:main"
+[tool.setuptools.packages.find]
+include = ["arena_planner*"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]

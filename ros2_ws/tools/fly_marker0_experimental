@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Explicit real-flight entry point. Uses operator-accepted experimental settings.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p "$root/results"
+trial_dir="$(mktemp -d "$root/results/marker0_flight_XXXXXX")"
+printf 'REAL FLIGHT: MotionCommander-style hover takeoff to 1m, then immediate path approach; experimental Flow override. Log: %s\n' "$trial_dir"
+exec "$root/tools/run_marker0_trial" \
+  settings:="$root/scenarios/marker0_approach/replanned_20261117/settings.field.json" \
+  enable_flight:=true record:="$trial_dir/commands.jsonl" io_record:="$trial_dir/io.jsonl" "$@"

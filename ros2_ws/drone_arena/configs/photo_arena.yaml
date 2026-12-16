@@ -1,0 +1,438 @@
+version: 1
+frame_id: arena
+units: m_rad_s
+vehicle:
+  model: Crazyflie 2.1
+  decks:
+  - Flow Deck v2
+  - AI-deck
+  dimensions_verified: false
+bounds:
+- - 0
+  - 0
+  - 0
+- - 4
+  - 17
+  - 3
+survey_confirmed: false
+regions:
+- id: M1
+  bounds:
+  - - 0
+    - 0
+  - - 4
+    - 5
+- id: M2
+  bounds:
+  - - 0
+    - 5
+  - - 4
+    - 10
+- id: M3
+  bounds:
+  - - 0
+    - 10
+  - - 4
+    - 17
+limits:
+  body_radius: 0.12
+  margin: 0.05
+  map_error: 0.3
+  speed: 0.5
+  acceleration: 0.4
+  yaw_rate: 0.8
+  yaw_acceleration: 1.0
+  dt: 0.05
+  grid: 0.25
+camera:
+  dictionary: DICT_4X4_50
+  verified: false
+  horizontal_fov: 1.0
+  vertical_fov: 1.0
+  min_range: 0.3
+  max_range: 2.0
+registration:
+  local_origin:
+  - 0
+  - 0
+  - 0
+  arena_origin:
+  - 2
+  - 1
+  - 1.2
+  yaw: 1.5707963268
+  epoch: 0
+  verified: false
+objects:
+- id: start
+  kind: start
+  position:
+  - 2
+  - 1
+  - 1.2
+  yaw: 1.5707963268
+  measured: false
+- id: marker0
+  kind: marker
+  position:
+  - 0.8
+  - 2
+  - 1.2
+  normal:
+  - 1
+  - 0
+  - 0
+  marker_id: null
+  code_size: 0.16
+  print_size: 0.2
+  standoff: 1.0
+  measured: false
+- id: marker1
+  kind: marker
+  position:
+  - 0.8
+  - 3
+  - 1.2
+  normal:
+  - 1
+  - 0
+  - 0
+  marker_id: null
+  code_size: 0.16
+  print_size: 0.2
+  standoff: 1.0
+  measured: false
+- id: marker2
+  kind: marker
+  position:
+  - 0.8
+  - 4
+  - 1.2
+  normal:
+  - 1
+  - 0
+  - 0
+  marker_id: null
+  code_size: 0.16
+  print_size: 0.2
+  standoff: 1.0
+  measured: false
+- id: gate12
+  kind: gate
+  position:
+  - 2
+  - 5
+  - 1.5
+  normal:
+  - 0
+  - 1
+  - 0
+  width: 2.4
+  height: 2.4
+  frame: 0.1
+  thickness: 0.1
+  approach: 1.0
+  measured: false
+- id: boundary12_left
+  kind: wall
+  position:
+  - 0
+  - 5
+  - 0
+  end:
+  - 0.8
+  - 5
+  thickness: 0.1
+  height: 3
+  measured: false
+  marker_id: null
+- id: boundary12_right
+  kind: wall
+  position:
+  - 3.2
+  - 5
+  - 0
+  end:
+  - 4
+  - 5
+  thickness: 0.1
+  height: 3
+  measured: false
+  marker_id: null
+- id: ring1
+  kind: ring
+  position:
+  - 2
+  - 7
+  - 1.5
+  normal:
+  - 0
+  - 1
+  - 0
+  inner_diameter: 2.0
+  outer_diameter: 2.3
+  thickness: 0.08
+  approach: 0.9
+  measured: false
+  marker_id: null
+- id: pillar1
+  kind: pillar
+  position:
+  - 0.9
+  - 8.6
+  - 0
+  radius: 0.18
+  height: 2.2
+  measured: false
+  marker_id: null
+- id: rover1
+  kind: rover
+  position:
+  - 2
+  - 11.2
+  - 0
+  yaw: 0
+  size:
+  - 0.322
+  - 0.22
+  - 0.251
+  route:
+  - - 2
+    - 11.2
+  - - 3.1
+    - 11.2
+  - - 3.1
+    - 16
+  - - 0.9
+    - 16
+  - - 0.9
+    - 11.2
+  - - 2
+    - 11.2
+  speeds:
+  - 1.0
+  - 1.0
+  - 1.0
+  - 1.0
+  - 1.0
+  dwell:
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 0.0
+  pattern: loop
+  start_time: 0
+  handoff_time: 140
+  marker_id: null
+  marker_offset:
+  - 0
+  - 0
+  - 0.85
+  marker_yaw: -1.5707963267948966
+  pad_offset:
+  - 0
+  - 0
+  - 0.251
+  standoff: 1.1
+  measured: false
+  source_note: 사진 기반 가상 순환 경로 / 속도 1 m/s / 실제 조향·코너 감속 미검증 / 마커 방향 임시값
+- measured: false
+  source_note: 'M2→M3에 벽 없음: 사용자 확인. 턱 높이 4 cm·폭 12 cm는 임시값. 크기 Z와 위치 Z=높이/2를 함께 수정하세요.'
+  id: m2_m3_curb
+  kind: no_fly
+  position:
+  - 2
+  - 10
+  - 0.02
+  size:
+  - 4
+  - 0.12
+  - 0.04
+  appearance: curb
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: m3_entry
+  kind: waypoint
+  position:
+  - 2
+  - 10.5
+  - 1.5
+  yaw: 1.5707963267948966
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: road_west
+  kind: road
+  position:
+  - 0.9
+  - 13.6
+  - 0
+  size:
+  - 0.9
+  - 5.7
+  - 0.01
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: road_east
+  kind: road
+  position:
+  - 3.1
+  - 13.6
+  - 0
+  size:
+  - 0.9
+  - 5.7
+  - 0.01
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: road_entry
+  kind: road
+  position:
+  - 2
+  - 11.2
+  - 0
+  size:
+  - 3.1
+  - 0.9
+  - 0.01
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: road_far
+  kind: road
+  position:
+  - 2
+  - 16
+  - 0
+  size:
+  - 3.1
+  - 0.9
+  - 0.01
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: road_cross
+  kind: road
+  position:
+  - 2
+  - 13.6
+  - 0
+  size:
+  - 3.1
+  - 0.9
+  - 0.01
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: building_A
+  kind: no_fly
+  position:
+  - 1.65
+  - 12.35
+  - 0.325
+  size:
+  - 0.55
+  - 1.0
+  - 0.65
+  appearance: building
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: building_B
+  kind: no_fly
+  position:
+  - 2.4
+  - 14.8
+  - 0.4
+  size:
+  - 0.5
+  - 0.9
+  - 0.8
+  appearance: building
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: house_A
+  kind: no_fly
+  position:
+  - 2.4
+  - 12.35
+  - 0.15
+  size:
+  - 0.5
+  - 0.65
+  - 0.3
+  appearance: house
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: house_B
+  kind: no_fly
+  position:
+  - 1.6
+  - 14.8
+  - 0.175
+  size:
+  - 0.5
+  - 0.7
+  - 0.35
+  appearance: house
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: building_C
+  kind: no_fly
+  position:
+  - 2
+  - 16.75
+  - 0.275
+  size:
+  - 0.7
+  - 0.35
+  - 0.55
+  appearance: building
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: tree_A
+  kind: pillar
+  position:
+  - 1.65
+  - 15.5
+  - 0
+  radius: 0.09
+  height: 0.35
+  appearance: tree
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: tree_B
+  kind: pillar
+  position:
+  - 2.35
+  - 12.95
+  - 0
+  radius: 0.09
+  height: 0.35
+  appearance: tree
+- measured: false
+  source_note: 사진 참고 가상 배치 · 위치와 크기는 미실측 추정값
+  id: tree_C
+  kind: pillar
+  position:
+  - 0.2
+  - 14.4
+  - 0
+  radius: 0.09
+  height: 0.35
+  appearance: tree
+sequence:
+- mission: M1
+  object: marker0
+- mission: M1
+  object: marker1
+- mission: M1
+  object: marker2
+- mission: M1
+  object: gate12
+- mission: M2
+  object: ring1
+- mission: M3
+  object: m3_entry
+- mission: M3
+  object: rover1
+scene_note: '2026-11-17 photos: approximate city model, not a surveyed reconstruction.
+  M2-M3 open connection confirmed by user; curb dimensions assumed. M1/M2 mission
+  objects remain legacy fictional examples.'

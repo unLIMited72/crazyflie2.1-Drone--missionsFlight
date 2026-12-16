@@ -1,0 +1,13 @@
+test_health (__main__.Tests) ... ok
+test_invalid (__main__.Tests) ... ok
+test_layout_and_compatibility (__main__.Tests) ... ok
+test_reset_and_session (__main__.Tests) ... ok
+test_rotations (__main__.Tests) ... ok
+test_snapshot_conversion_and_skew (__main__.Tests) ... ok
+test_supervisor (__main__.Tests) ... ok
+test_timestamp_counter_and_stale (__main__.Tests) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.001s
+
+OK

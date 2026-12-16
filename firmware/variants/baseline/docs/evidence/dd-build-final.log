@@ -1,0 +1,34 @@
+make[1]: Entering directory '$WORKSPACE/crazyflie_firmware/crazyflie-firmware/build'
+  Using .. as source for kernel
+  GEN     ./Makefile
+python3 ../tools/make/versionTemplate.py --crazyflie-base .. ../src/utils/src/version.vtpl src/utils/src/version_gen.c
+  CC      src/deck/drivers/src/flowdeck_v1v2.o
+  CC      src/drivers/src/pmw3901.o
+  CC      src/deck/drivers/src/zranger2.o
+  CC      src/modules/src/supervisor.o
+  CC      src/modules/src/estimator/estimator_kalman.o
+  CC      src/modules/src/dd_health.o
+  CC      src/utils/src/version_gen.o
+  LD      src/drivers/src/built-in.o
+  LD      src/utils/src/version.o
+  LD      src/utils/src/built-in.o
+  LD      src/utils/built-in.o
+  LD      src/drivers/built-in.o
+  LD      src/deck/drivers/src/built-in.o
+  LD      src/modules/src/estimator/built-in.o
+  LD      src/deck/built-in.o
+  LD      src/modules/src/built-in.o
+  LD      src/modules/built-in.o
+  LD      src/built-in.o
+  LD      firmware
+  CHECK cf2.elf
+[94m336[0m parameters and [92m584[0m log vars in elf
+  COPY  cf2.hex
+  COPY  cf2.bin
+Build for the cf2 platform!
+Build 105:d794c5ca081d (2026.08 +105) [1;31mMODIFIED[m
+Version extracted from git
+Flash |  310616/1032192 (30%),  721576 free | text: 301728, data: 8888, ccmdata: 0
+RAM   |  103312/131072  (79%),   27760 free | bss: 94424, data: 8888
+CCM   |   55640/65536   (85%),    9896 free | ccmbss: 55640, ccmdata: 0
+make[1]: Leaving directory '$WORKSPACE/crazyflie_firmware/crazyflie-firmware/build'

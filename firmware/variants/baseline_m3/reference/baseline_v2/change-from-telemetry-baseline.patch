@@ -1,0 +1,266 @@
+--- a/bindings/setup.py
++++ b/bindings/setup.py
+@@ -53,6 +53,7 @@
+     "src/modules/src/kalman_core/mm_pose.c",
+     "src/modules/src/outlierfilter/outlierFilterTdoa.c",
+     "src/modules/src/kalman_core/mm_tof.c",
++    "src/modules/src/kalman_core/tof_guard.c",
+     "src/modules/src/kalman_core/mm_flow.c",
+     "src/modules/src/kalman_core/mm_distance.c",
+ ]
+--- a/src/deck/drivers/src/zranger2.c
++++ b/src/deck/drivers/src/zranger2.c
+@@ -60,10 +60,11 @@
+ 
+ NO_DMA_CCM_SAFE_ZERO_INIT static VL53L1_Dev_t dev;
+ 
+-/* Preserve the existing range/gating policy on successful API reads.
+- * On API failure, report invalid and do not consume an uninitialized range. */
+-static bool zRanger2GetMeasurementAndRestart(VL53L1_Dev_t *dev, uint16_t *range)
++/* Keep raw logs/health semantics. Only valid, positive samples may reach EKF.
++ * API failures never consume an uninitialized range. */
++static bool zRanger2GetMeasurementAndRestart(VL53L1_Dev_t *dev, uint16_t *range, bool *valid)
+ {
++    *valid = false;
+     VL53L1_RangingMeasurementData_t data;
+     uint8_t ready = 0;
+     while (!ready) {
+@@ -84,6 +85,7 @@
+         return false;
+     }
+     *range = data.RangeMilliMeter;
++    *valid = !apiError && data.RangeStatus == 0 && *range > 0 && *range < RANGE_OUTLIER_LIMIT;
+     ddHealthTof(data.RangeStatus,
+                 !apiError && data.RangeStatus == 0 && *range < RANGE_OUTLIER_LIMIT,
+                 apiError);
+@@ -139,7 +141,8 @@
+   while (1) {
+     vTaskDelayUntil(&lastWakeTime, M2T(25));
+ 
+-    if (!zRanger2GetMeasurementAndRestart(&dev, &range_last)) {
++    bool measurementValid;
++    if (!zRanger2GetMeasurementAndRestart(&dev, &range_last, &measurementValid)) {
+       continue; // Keep previous range log; health explicitly marks the failure.
+     }
+     rangeSet(rangeDown, range_last / 1000.0f);
+@@ -147,7 +150,7 @@
+     // check if range is feasible and push into the estimator
+     // the sensor should not be able to measure >5 [m], and outliers typically
+     // occur as >8 [m] measurements
+-    if (range_last < RANGE_OUTLIER_LIMIT) {
++    if (measurementValid) {
+       float distance = (float)range_last * 0.001f; // Scale from [mm] to [m]
+       float stdDev = expStdA * (1.0f  + expf( expCoeff * (distance - expPointA)));
+       rangeEnqueueDownRangeInEstimator(distance, stdDev, xTaskGetTickCount());
+--- a/src/modules/interface/kalman_core/mm_tof.h
++++ b/src/modules/interface/kalman_core/mm_tof.h
+@@ -29,3 +29,7 @@
+ 
+ // Measurements of TOF from laser sensor
+ void kalmanCoreUpdateWithTof(kalmanCoreData_t* this, tofMeasurement_t *tof);
++
++#include "tof_guard.h"
++bool kalmanCoreUpdateWithTofGuarded(kalmanCoreData_t *this, tofMeasurement_t *tof,
++                                  tofGuard_t *guard, uint32_t nowMs, bool flying);
+--- /dev/null
++++ b/src/modules/interface/kalman_core/tof_guard.h
+@@ -0,0 +1,20 @@
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++
++typedef enum { TOF_GUARD_STARTUP, TOF_GUARD_NORMAL, TOF_GUARD_HOLD,
++               TOF_GUARD_UNRESOLVED } tofGuardMode_t;
++typedef struct {
++  tofGuardMode_t mode;
++  uint32_t resetMs, previousMs, qualifyMs, holdMs, anchorMs, groundMs;
++  float previousDistance, previousPrediction, anchorZ, anchorVz;
++  bool seen, qualifying, groundPending;
++  uint8_t recoveryCount, softenRemaining;
++} tofGuard_t;
++void tofGuardReset(tofGuard_t *g, uint32_t nowMs);
++void tofGuardTick(tofGuard_t *g, uint32_t nowMs, bool flying);
++/* sigma is sqrt(H P H' + measurement variance), projection is cos(angle).
++ * Return false means NO measurement update, never a synthetic measurement. */
++bool tofGuardAccept(tofGuard_t *g, uint32_t nowMs, uint32_t sampleMs,
++                    bool flying, bool valid, float distance, float prediction,
++                    float projection, float sigma, float worldVz, float *noiseScale);
+--- a/src/modules/src/estimator/estimator_kalman.c
++++ b/src/modules/src/estimator/estimator_kalman.c
+@@ -159,6 +159,7 @@
+ 
+ // Indicates that the internal state is corrupt and should be reset
+ bool resetEstimation = false;
++static tofGuard_t tofGuard;
+ 
+ static kalmanCoreParams_t coreParams = {
+   KALMAN_CORE_DEFAULT_PARAMS_INIT
+@@ -259,6 +260,7 @@
+     // Add process noise every loop, rather than every prediction
+     kalmanCoreAddProcessNoise(&coreData, &coreParams, nowMs);
+ 
++    tofGuardTick(&tofGuard, nowMs, quadIsFlying);
+     updateQueuedMeasurements(nowMs, quadIsFlying);
+ 
+     if (kalmanCoreFinalize(&coreData))
+@@ -336,7 +338,8 @@
+         }
+         break;
+       case MeasurementTypeTOF:
+-        kalmanCoreUpdateWithTof(&coreData, &m.data.tof);
++        m.data.tof.timestamp = T2M(m.data.tof.timestamp);
++        kalmanCoreUpdateWithTofGuarded(&coreData, &m.data.tof, &tofGuard, nowMs, quadIsFlying);
+         ddHealthTofProcessed();
+         break;
+       case MeasurementTypeAbsoluteHeight:
+@@ -391,6 +394,7 @@
+ 
+   uint32_t nowMs = T2M(xTaskGetTickCount());
+   kalmanCoreInit(&coreData, &coreParams, nowMs);
++  tofGuardReset(&tofGuard, nowMs);
+   ddHealthEkfReset();
+ }
+ 
+--- a/src/modules/src/kalman_core/Kbuild
++++ b/src/modules/src/kalman_core/Kbuild
+@@ -10,3 +10,4 @@
+ obj-y += mm_tdoa_robust.o
+ obj-y += mm_tof.o
+ obj-y += mm_yaw_error.o
++obj-y += tof_guard.o
+--- a/src/modules/src/kalman_core/mm_tof.c
++++ b/src/modules/src/kalman_core/mm_tof.c
+@@ -59,3 +59,28 @@
+     kalmanCoreScalarUpdate(this, &H, measuredDistance-predictedDistance, tof->stdDev);
+   }
+ }
++
++/* Firmware-only guarded entry point. Keep the original model available to bindings
++ * and regression tests; accepted updates use exactly the original measurement math. */
++bool kalmanCoreUpdateWithTofGuarded(kalmanCoreData_t *this, tofMeasurement_t *tof,
++                                  tofGuard_t *guard, uint32_t nowMs, bool flying) {
++  float rzz = this->R[2][2];
++  bool valid = isfinite(rzz) && rzz > 0.1f && rzz <= 1.0f &&
++               isfinite(tof->stdDev) && tof->stdDev > 0.0f;
++  float projection = valid ? cosf(fmaxf(0.0f, fabsf(acosf(rzz)) - DEG_TO_RAD * 7.5f)) : 1.0f;
++  float predicted = this->S[KC_STATE_Z] / projection;
++  float variance = this->P[KC_STATE_Z][KC_STATE_Z] / (projection * projection) +
++                   tof->stdDev * tof->stdDev;
++  float vz = this->R[2][0] * this->S[KC_STATE_PX] +
++             this->R[2][1] * this->S[KC_STATE_PY] +
++             this->R[2][2] * this->S[KC_STATE_PZ];
++  float noiseScale;
++  if (!tofGuardAccept(guard, nowMs, tof->timestamp, flying, valid,
++                      tof->distance, predicted, projection, sqrtf(variance), vz, &noiseScale)) {
++    return false;
++  }
++  tofMeasurement_t accepted = *tof;
++  accepted.stdDev *= noiseScale;
++  kalmanCoreUpdateWithTof(this, &accepted);
++  return true;
++}
+--- /dev/null
++++ b/src/modules/src/kalman_core/tof_guard.c
+@@ -0,0 +1,102 @@
++#include "tof_guard.h"
++#include <math.h>
++#include <string.h>
++
++#define MAX_AGE_MS 100u
++#define MAX_GAP_MS 100u
++#define QUALIFY_MS 200u
++#define GROUND_RESET_MS 300u
++#define HOLD_LIMIT_MS 300u
++#define ARM_HEIGHT_M 0.15f
++#define JUMP_MARGIN_M 0.03f
++#define JUMP_SPEED_MPS 2.0f
++#define MIN_RESIDUAL_M 0.06f
++#define RETURN_BAND_M 0.05f
++
++void tofGuardReset(tofGuard_t *g, uint32_t nowMs) {
++  memset(g, 0, sizeof(*g));
++  g->resetMs = nowMs;
++}
++
++void tofGuardTick(tofGuard_t *g, uint32_t nowMs, bool flying) {
++  if (flying) {
++    g->groundPending = false;
++  } else {
++    if (!g->groundPending) { g->groundPending = true; g->groundMs = nowMs; }
++    if (g->mode != TOF_GUARD_STARTUP && nowMs - g->groundMs >= GROUND_RESET_MS) {
++      tofGuardReset(g, nowMs);
++      g->groundPending = true;
++      g->groundMs = nowMs;
++    }
++  }
++  if (g->mode == TOF_GUARD_HOLD && nowMs - g->holdMs >= HOLD_LIMIT_MS) {
++    g->mode = TOF_GUARD_UNRESOLVED;
++  }
++}
++
++bool tofGuardAccept(tofGuard_t *g, uint32_t nowMs, uint32_t sampleMs,
++                    bool flying, bool valid, float distance, float prediction,
++                    float projection, float sigma, float worldVz, float *noiseScale) {
++  *noiseScale = 1.0f;
++  tofGuardTick(g, nowMs, flying);
++  /* Signed differences reject pre-reset, future and reordered samples, including wrap. */
++  if (!valid || !isfinite(distance) || distance <= 0.0f || distance >= 5.0f ||
++      !isfinite(prediction) || !isfinite(projection) || projection <= 0.0f ||
++      !isfinite(sigma) || sigma <= 0.0f || !isfinite(worldVz) ||
++      (int32_t)(sampleMs - g->resetMs) < 0 ||
++      (int32_t)(nowMs - sampleMs) < 0 || nowMs - sampleMs > MAX_AGE_MS ||
++      (g->seen && (int32_t)(sampleMs - g->previousMs) <= 0)) {
++    g->qualifying = false;
++    g->recoveryCount = 0;
++    return false;
++  }
++  uint32_t dtMs = sampleMs - g->previousMs;
++  bool continuous = g->seen && dtMs <= MAX_GAP_MS;
++  if (!continuous) { g->qualifying = false; g->recoveryCount = 0; }
++  float error = distance - prediction;
++  float jumpLimit = JUMP_MARGIN_M + JUMP_SPEED_MPS * (dtMs * 0.001f);
++  bool jump = continuous && g->previousDistance - distance > jumpLimit &&
++    (g->previousDistance - distance) - (g->previousPrediction - prediction) > jumpLimit;
++  g->seen = true;
++  g->previousMs = sampleMs;
++  g->previousDistance = distance;
++  g->previousPrediction = prediction;
++
++  if (g->mode == TOF_GUARD_STARTUP) {
++    /* No blanket near-ground exclusion. Valid ground samples still update the EKF. */
++    if (flying && distance * projection >= ARM_HEIGHT_M &&
++        prediction * projection >= ARM_HEIGHT_M && fabsf(error) <= RETURN_BAND_M &&
++        fabsf(error) <= 4.0f * sigma) {
++      if (!g->qualifying) { g->qualifying = true; g->qualifyMs = sampleMs; }
++      if (sampleMs - g->qualifyMs >= QUALIFY_MS) { g->mode = TOF_GUARD_NORMAL; }
++    } else { g->qualifying = false; }
++  } else if (g->mode == TOF_GUARD_NORMAL && (jump || !continuous) &&
++             -error > fmaxf(MIN_RESIDUAL_M, 4.0f * sigma)) {
++    g->mode = TOF_GUARD_HOLD;
++    g->holdMs = nowMs;
++    g->recoveryCount = 0;
++    return false;
++  }
++
++  if (g->mode == TOF_GUARD_HOLD || g->mode == TOF_GUARD_UNRESOLVED) {
++    /* A stable obstacle is not a floor. Do not overwrite the last accepted anchor.
++     * Extrapolation is capped; timeout NEVER forces acceptance of an obstacle. */
++    float age = fminf((sampleMs - g->anchorMs) * 0.001f, HOLD_LIMIT_MS * 0.001f);
++    float anchorDistance = (g->anchorZ + g->anchorVz * age) / projection;
++    bool floor = fabsf(error) <= RETURN_BAND_M && fabsf(error) <= 4.0f * sigma &&
++                 fabsf(distance - anchorDistance) <= RETURN_BAND_M;
++    if (!floor) { g->recoveryCount = 0; return false; }
++    if (++g->recoveryCount < 3) { return false; }
++    g->mode = TOF_GUARD_NORMAL;
++    g->recoveryCount = 0;
++    g->softenRemaining = 5;
++  }
++  if (g->softenRemaining) {
++    *noiseScale = 1.0f + 0.4f * g->softenRemaining;
++    g->softenRemaining--;
++  }
++  g->anchorZ = distance * projection;
++  g->anchorVz = worldVz;
++  g->anchorMs = sampleMs;
++  return true;
++}

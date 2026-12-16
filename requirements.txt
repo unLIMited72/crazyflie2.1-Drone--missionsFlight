@@ -1,0 +1,10 @@
+# Host-side Python dependencies (Python 3.10, Ubuntu 22.04).
+# ROS 2 Humble packages (rclpy, launch_ros, std_msgs, sensor_msgs, std_srvs) come from apt: /opt/ros/humble
+numpy
+PyYAML
+matplotlib
+# ArUco 모듈이 포함된 OpenCV. apt의 python3-opencv(4.5.4)를 쓰는 경우 이 줄은 생략해도 됩니다.
+opencv-contrib-python
+cflib==0.1.34          # Crazyradio 통신 (실기체 연결 시 필요)
+PySide6                # drone_arena 편집기 GUI (PyQt5로 자동 대체 가능)
+pytest

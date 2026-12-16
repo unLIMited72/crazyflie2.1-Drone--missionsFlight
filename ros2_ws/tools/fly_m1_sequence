@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+if [ "$#" -lt 1 ]; then echo "Usage: $0 PREPARED_DIRECTORY [ROS launch arguments]" >&2; exit 2; fi
+bundle="$1"
+shift
+printf 'REAL FLIGHT: prepared M1 tasks (markers / optional gate), then landing and disarm.\n'
+exec "$root/tools/run_m1_sequence" "$bundle" enable_flight:=true "$@"

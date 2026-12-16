@@ -1,0 +1,21 @@
+PASS: unknown boot is isolated; confirmed ground plus 5 consistent samples recovers
+PASS: PAD candidate stays normal; confirmation alone insufficient; completed corrected update isolates
+PASS: isolated Flow executes no scalar update; raw measurement remains nonzero
+PASS: unknown/candidate cannot recover; invalid/inconsistent recovery resets consecutiveness
+PASS: invalid ToF breaks confirmation sequence
+PASS: long stale interval breaks confirmation
+PASS: fast ascent/descent cannot confirm surface change
+PASS: tilt gate and original 15 degree cone retained
+PASS: nonfinite measurements and invalid parameters rejected
+PASS: EKF/config reset clears pending classification and never blindly resumes Flow
+PASS: uint32 timer and counter wrap
+PASS: API error generation breaks even a short valid-sample confirmation streak
+PASS: consistent real vertical motion is not classified as a surface jump
+PASS: transition velocity uses world R-row velocity rather than body PZ
+PASS: high uncertainty/stale data/default recovery opt-out never resumes fusion
+PASS: ToF ACTIVE with guard SHADOW proposes isolation without blocking Flow
+PASS: LEGACY/SHADOW replay bit-identical state/covariance to original ToF and Flow
+REPLAY: legacy Z=0.405195 active Z=0.600000 (true synthetic Z=.600000)
+PASS: surface step corrected in actual EKF scalar replay
+PASS: actual IMU prediction/finalize/export continue while isolated
+PASS: 19 integration scenarios

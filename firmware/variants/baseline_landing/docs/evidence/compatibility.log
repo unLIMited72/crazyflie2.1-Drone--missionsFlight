@@ -1,0 +1,21 @@
+PASS: a log: 584 original names/types/flags preserved; 20 additive entries
+PASS: b log: 584 original names/types/flags preserved; 20 additive entries
+PASS: a param: 336 original names/types/flags preserved; 0 additive entries
+PASS: b param: 336 original names/types/flags preserved; 0 additive entries
+{
+  "baseline_files_checked": 12091,
+  "modified_files": [
+    "src/deck/drivers/src/zranger2.c",
+    "src/drivers/interface/motors.h",
+    "src/drivers/src/motors.c",
+    "src/modules/src/Kbuild",
+    "src/modules/src/commander.c",
+    "src/modules/src/controller/attitude_pid_controller.c",
+    "src/modules/src/controller/controller_pid.c",
+    "src/modules/src/estimator/estimator_kalman.c",
+    "src/modules/src/platformservice.c",
+    "src/modules/src/stabilizer.c",
+    "src/modules/src/supervisor.c"
+  ]
+}
+PASS: original v2 unchanged, protected ToF guard/EKF math/Flow/telemetry host unchanged, configs identical

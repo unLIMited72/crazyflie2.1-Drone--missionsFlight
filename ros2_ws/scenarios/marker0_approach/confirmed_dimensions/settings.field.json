@@ -1,0 +1,103 @@
+{
+  "camera_file": "../../../config/camera_raw.json",
+  "camera": {
+    "R_body_camera": [
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        -1,
+        0,
+        0
+      ],
+      [
+        0,
+        -1,
+        0
+      ]
+    ],
+    "t_body_camera": [
+      0.025,
+      0.0,
+      0.01
+    ],
+    "extrinsics_verified": true,
+    "metric_verified": false,
+    "extrinsics_measured": false,
+    "extrinsics_source": "User accepted simulation orientation; approximate forward 0.025m, up 0.01m"
+  },
+  "registration": {
+    "arena_start": [
+      1.0,
+      2.0,
+      0.04
+    ],
+    "yaw": 0.0,
+    "verified": false,
+    "align_initial_body_forward": true
+  },
+  "camera_latency_s": 0.0,
+  "gate_contour_verified": false,
+  "speed": 0.2,
+  "acceleration": 0.2,
+  "yaw_rate": 0.6,
+  "vision_timeout": 0.35,
+  "search_timeout": 30.0,
+  "dwell_s": 0.7,
+  "max_odom_sigma": 0.5,
+  "gate_blind_timeout": 10.0,
+  "position_tolerance": 0.05,
+  "settle_speed": 0.08,
+  "map_innovation_limit": 0.8,
+  "body_radius": 0.12,
+  "margin": 0.1,
+  "min_battery_v": 3.4,
+  "max_ekf_variance": 0.5,
+  "velocity_noise_mps": 0.08,
+  "drift_mps": 0.015,
+  "initial_sigma_m": 0.1,
+  "gate_uncertainty_m": 0.15,
+  "min_marker_side_px": 10,
+  "max_reprojection_px": 2.0,
+  "trial": {
+    "hold_s": 5.0,
+    "ground_body_z": 0.04,
+    "takeoff_speed": 0.2,
+    "landing_speed": 0.12,
+    "landing_tof_max_m": 0.06,
+    "landing_height_tolerance_m": 0.04,
+    "landing_settle_s": 1.5,
+    "ready_s": 2.0,
+    "phase_timeout_s": 45.0,
+    "max_local_height_m": 1.6,
+    "landing_area_verified": false,
+    "hardware_flight_verified": false,
+    "marker_facing_verified": false,
+    "vertical_takeoff": true,
+    "takeoff_height_m": 1.0,
+    "airborne_speed_limit": 0.35,
+    "airborne_check_timeout_s": 3.0,
+    "motion_commander_takeoff": true,
+    "rebase_after_takeoff": true
+  },
+  "experimental": {
+    "enabled": true,
+    "continue_without_valid_flow": true,
+    "xy_position_variance_diagnostic_only": true,
+    "accepted_assumptions": [
+      "registration",
+      "camera.metric_verified",
+      "trial.marker_facing_verified",
+      "trial.landing_area_verified",
+      "trial.hardware_flight_verified"
+    ],
+    "source": "Operator explicitly requested proceeding with invalid flow and accepted field assumptions on 2026-11-17",
+    "camera_latency_note": "Unmeasured; 0 means arrival-time association, not zero physical latency",
+    "registration_note": "Initial body forward is arena +X; physical takeoff point maps to arena (1,2). Ground body Z 0.04m is assumed.",
+    "landing_note": "Flat clear floor at approach endpoint assumed; not independently measured",
+    "xy_variance_note": "Raw EKF XY positions are unused; variance is retained as a diagnostic, not treated as precise position",
+    "validation_status": "EXPERIMENTAL_OPERATOR_ACCEPTED_NOT_FLIGHT_VALIDATED"
+  }
+}

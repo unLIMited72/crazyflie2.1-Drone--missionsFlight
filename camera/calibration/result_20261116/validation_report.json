@@ -1,0 +1,200 @@
+{
+  "status": "PROVISIONAL_REQUIRES_STABILITY_AND_METRIC_VALIDATION",
+  "image_size": [
+    160,
+    160
+  ],
+  "pattern_inner_corners": [
+    5,
+    4
+  ],
+  "square_m": 0.06,
+  "model": "radial1",
+  "K": [
+    [
+      92.67435378941106,
+      0.0,
+      79.87387367802873
+    ],
+    [
+      0.0,
+      92.61620306598999,
+      80.5759853027277
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "D": [
+    -0.06966254417545603,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "training_views": 64,
+  "validation_views": 16,
+  "training_rms_px": 0.12969641459715192,
+  "validation_rms_px": 0.11900321657041465,
+  "previous_K_validation_rms_px": 0.13711887072980466,
+  "heldout_corner_rms_px": 0.13991538860277872,
+  "split_sensitivity": [
+    {
+      "n": 32,
+      "fx": 92.79230573089295,
+      "fy": 92.80580954531882,
+      "rms": 0.13772848440041988
+    },
+    {
+      "n": 32,
+      "fx": 93.10534024025866,
+      "fy": 92.95966758694804,
+      "rms": 0.12027915003043466
+    }
+  ],
+  "limitations": [
+    "Interleaved same-session validation; not independent session or metric distance validation.",
+    "Planar-grid threshold 0.5 px may exclude extreme distortion; diagnostic capture filtering.",
+    "Board flatness, movement blur and printed dimensions not independently verified."
+  ],
+  "rejected": [
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_048.png",
+      "reason": "not_detected"
+    }
+  ],
+  "validation_errors": [
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_004.png",
+      "rms_px": 0.12985922396183014
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_009.png",
+      "rms_px": 0.09427046030759811
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_014.png",
+      "rms_px": 0.08891304582357407
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_019.png",
+      "rms_px": 0.1020924299955368
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_024.png",
+      "rms_px": 0.1517987847328186
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_030.png",
+      "rms_px": 0.13743843138217926
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_035.png",
+      "rms_px": 0.1378755122423172
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_040.png",
+      "rms_px": 0.06549115478992462
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_046.png",
+      "rms_px": 0.06697536259889603
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_052.png",
+      "rms_px": 0.09614192694425583
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_059.png",
+      "rms_px": 0.15359655022621155
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_066.png",
+      "rms_px": 0.11437884718179703
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/view_071.png",
+      "rms_px": 0.06964641064405441
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/guided/43485.png",
+      "rms_px": 0.16460421681404114
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/guided/40754.png",
+      "rms_px": 0.1560100018978119
+    },
+    {
+      "path": "$WORKSPACE/cali/live_calibration/guided/45895.png",
+      "rms_px": 0.1029120683670044
+    }
+  ],
+  "train_paths": [
+    "$WORKSPACE/cali/live_calibration/view_000.png",
+    "$WORKSPACE/cali/live_calibration/view_001.png",
+    "$WORKSPACE/cali/live_calibration/view_002.png",
+    "$WORKSPACE/cali/live_calibration/view_003.png",
+    "$WORKSPACE/cali/live_calibration/view_005.png",
+    "$WORKSPACE/cali/live_calibration/view_006.png",
+    "$WORKSPACE/cali/live_calibration/view_007.png",
+    "$WORKSPACE/cali/live_calibration/view_008.png",
+    "$WORKSPACE/cali/live_calibration/view_010.png",
+    "$WORKSPACE/cali/live_calibration/view_011.png",
+    "$WORKSPACE/cali/live_calibration/view_012.png",
+    "$WORKSPACE/cali/live_calibration/view_013.png",
+    "$WORKSPACE/cali/live_calibration/view_015.png",
+    "$WORKSPACE/cali/live_calibration/view_016.png",
+    "$WORKSPACE/cali/live_calibration/view_017.png",
+    "$WORKSPACE/cali/live_calibration/view_018.png",
+    "$WORKSPACE/cali/live_calibration/view_020.png",
+    "$WORKSPACE/cali/live_calibration/view_021.png",
+    "$WORKSPACE/cali/live_calibration/view_022.png",
+    "$WORKSPACE/cali/live_calibration/view_023.png",
+    "$WORKSPACE/cali/live_calibration/view_025.png",
+    "$WORKSPACE/cali/live_calibration/view_026.png",
+    "$WORKSPACE/cali/live_calibration/view_027.png",
+    "$WORKSPACE/cali/live_calibration/view_029.png",
+    "$WORKSPACE/cali/live_calibration/view_031.png",
+    "$WORKSPACE/cali/live_calibration/view_032.png",
+    "$WORKSPACE/cali/live_calibration/view_033.png",
+    "$WORKSPACE/cali/live_calibration/view_034.png",
+    "$WORKSPACE/cali/live_calibration/view_036.png",
+    "$WORKSPACE/cali/live_calibration/view_037.png",
+    "$WORKSPACE/cali/live_calibration/view_038.png",
+    "$WORKSPACE/cali/live_calibration/view_039.png",
+    "$WORKSPACE/cali/live_calibration/view_041.png",
+    "$WORKSPACE/cali/live_calibration/view_042.png",
+    "$WORKSPACE/cali/live_calibration/view_044.png",
+    "$WORKSPACE/cali/live_calibration/view_045.png",
+    "$WORKSPACE/cali/live_calibration/view_047.png",
+    "$WORKSPACE/cali/live_calibration/view_049.png",
+    "$WORKSPACE/cali/live_calibration/view_050.png",
+    "$WORKSPACE/cali/live_calibration/view_051.png",
+    "$WORKSPACE/cali/live_calibration/view_053.png",
+    "$WORKSPACE/cali/live_calibration/view_054.png",
+    "$WORKSPACE/cali/live_calibration/view_055.png",
+    "$WORKSPACE/cali/live_calibration/view_058.png",
+    "$WORKSPACE/cali/live_calibration/view_060.png",
+    "$WORKSPACE/cali/live_calibration/view_061.png",
+    "$WORKSPACE/cali/live_calibration/view_064.png",
+    "$WORKSPACE/cali/live_calibration/view_065.png",
+    "$WORKSPACE/cali/live_calibration/view_067.png",
+    "$WORKSPACE/cali/live_calibration/view_068.png",
+    "$WORKSPACE/cali/live_calibration/view_069.png",
+    "$WORKSPACE/cali/live_calibration/view_070.png",
+    "$WORKSPACE/cali/live_calibration/view_072.png",
+    "$WORKSPACE/cali/live_calibration/view_073.png",
+    "$WORKSPACE/cali/live_calibration/guided/40724.png",
+    "$WORKSPACE/cali/live_calibration/guided/46695.png",
+    "$WORKSPACE/cali/live_calibration/guided/39730.png",
+    "$WORKSPACE/cali/live_calibration/guided/37441.png",
+    "$WORKSPACE/cali/live_calibration/guided/47245.png",
+    "$WORKSPACE/cali/live_calibration/guided/43870.png",
+    "$WORKSPACE/cali/live_calibration/guided/44115.png",
+    "$WORKSPACE/cali/live_calibration/guided/34968.png",
+    "$WORKSPACE/cali/live_calibration/guided/38201.png",
+    "$WORKSPACE/cali/live_calibration/guided/46745.png"
+  ]
+}

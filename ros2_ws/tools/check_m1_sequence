@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$root/src/cf_mission1${PYTHONPATH:+:$PYTHONPATH}"
+python3 - "$@" <<'PY'
+import json
+import sys
+from pathlib import Path
+from cf_mission1.sequence import check_bundle
+if len(sys.argv)!=2:
+    raise SystemExit('Usage: check_m1_sequence PREPARED_DIRECTORY (offline; no hardware connection)')
+p=Path(sys.argv[1])
+r=check_bundle(p)
+print((p/'report.json').read_text())
+print('PASS: bundle integrity, calibration, marker sequence and startup configuration; no hardware connection')
+PY

@@ -1,0 +1,12 @@
+limits:
+  body_radius: 0.12
+  margin: 0.05
+  map_error: 0.3
+  speed: 0.5
+  acceleration: 0.4
+  yaw_rate: 0.8
+  yaw_acceleration: 1.0
+  dt: 0.05
+  grid: 0.25
+note: Reference fragment only; merge into full config explicitly. map_error is per-axis
+  +/- bound.

@@ -1,0 +1,92 @@
+{
+  "application_version": "0.2.1",
+  "document_date": "2026-11-16",
+  "audited_at_utc": "2026-11-16T12:21:24.658677+00:00",
+  "scope": "Read-only reconciliation of existing tests and sample artifacts; no new test run or flight performed for documentation.",
+  "checks": {
+    "test_count_81": true,
+    "all_tests_passed": true,
+    "sample_count_matches": true,
+    "duration_matches": true,
+    "source_config_matches_json": true,
+    "config_hash_matches": true,
+    "artifact_hashes_match": true,
+    "unknown_ids_preserved": true,
+    "reference_only": true,
+    "peak_speed_mps_matches": true,
+    "peak_acceleration_mps2_matches": true,
+    "peak_yaw_rate_radps_matches": true,
+    "local_links_valid": true
+  },
+  "test_case_count": 81,
+  "test_groups": {
+    "tests.test_editor": 29,
+    "tests.test_planning": 52
+  },
+  "test_statuses": {
+    "passed": 81
+  },
+  "sample_count": 2401,
+  "mission_sample_counts": {
+    "M1": 456,
+    "M2": 406,
+    "M3": 1539
+  },
+  "config_sha256": "2dfb3c16e9588e1f66c9c4d696e15255c693a032527516568b796b1a99b99d47",
+  "artifact_hashes": {
+    "mission_reference.2d.png": {
+      "expected": "00c20154d0b582e96af8c3cfe56d50beaf39436a28d360cdfb5c5ad13f674a7c",
+      "actual": "00c20154d0b582e96af8c3cfe56d50beaf39436a28d360cdfb5c5ad13f674a7c",
+      "matches": true
+    },
+    "mission_reference.yaml": {
+      "expected": "03530482fc14c55b993ae38a89be16c38e37b2682bcbc00eb7e50cd58f24d8c2",
+      "actual": "03530482fc14c55b993ae38a89be16c38e37b2682bcbc00eb7e50cd58f24d8c2",
+      "matches": true
+    },
+    "mission_reference.3d.png": {
+      "expected": "f7eed037f152c79a8007faf39d72fd4aef26e9861175c3aaa4fc2fb277ebf867",
+      "actual": "f7eed037f152c79a8007faf39d72fd4aef26e9861175c3aaa4fc2fb277ebf867",
+      "matches": true
+    },
+    "mission_reference.csv": {
+      "expected": "580e949ef1429ea64535a7dd1428666697751c16d79cebc72ab9c38891013e2c",
+      "actual": "580e949ef1429ea64535a7dd1428666697751c16d79cebc72ab9c38891013e2c",
+      "matches": true
+    },
+    "mission_reference.json": {
+      "expected": "44fd3c49fbd1e371c15104f7f06acb87aae022cadcd9472b94f59850b15a5347",
+      "actual": "44fd3c49fbd1e371c15104f7f06acb87aae022cadcd9472b94f59850b15a5347",
+      "matches": true
+    }
+  },
+  "markdown_documents": 12,
+  "local_links_checked": 69,
+  "broken_links": [],
+  "observed_environment": {
+    "python": "3.10.12",
+    "PySide6": "6.12.0",
+    "numpy": "2.2.6",
+    "PyYAML": "6.0.3",
+    "matplotlib": "3.10.9",
+    "pytest": "9.2.0"
+  },
+  "source_hashes": {
+    "arena_planner/__init__.py": "583f169504e220285fecd859d98cad06dafb8c3a4fdf216804f4310cf4caf924",
+    "arena_planner/__main__.py": "119e6b9c0c2188983b7c0107b7e568f46218e61fefde4585ea9da7ec785519d5",
+    "arena_planner/editor.py": "f6ddc195c13efe6a5af3f65b8477495e31fabca83d37e823970abe0596df4834",
+    "arena_planner/editor_canvas.py": "f980febcfbae154219a1764ca48dc17a54f3a93308c499224b05956d76585a1c",
+    "arena_planner/editor_forms.py": "cf4c4ac0c8f28a03da80c20e49edab914ca938d4035c532e7ea4b42b08787cfc",
+    "arena_planner/geometry.py": "f433357750aa162d079a223478dc53b3132529b8a33acdc23a64c9396be90713",
+    "arena_planner/model.py": "4dde4e90f603de77051c4f30eeed71463a50e6320c9cb2e2a711d3887419ca7d",
+    "arena_planner/planner.py": "36fae6e2ab2bc3abce3c99afbae430599d810ea0efb9b9312921fba733b3d8ae",
+    "arena_planner/qt_compat.py": "7972e4e6e3fc189c00f79f59e3e6e47f37d69fae352818d061f989a17cc00cfe",
+    "arena_planner/rover.py": "ef396db3feeec8816a7d392d709d6542b72f8d169da56c3b820d8e8589439907",
+    "arena_planner/trajectory.py": "48bc8e5a431f87c9e3f2e6e5887e974231b2d4785896acdd969899a30c65defd",
+    "arena_planner/visualize.py": "2c1d8a5e43a0e05607014f2e904f020099f094abea51a0491cd41c6009927f0e"
+  },
+  "test_source_hashes": {
+    "tests/test_editor.py": "831afc2b60f9d446c08ae7aaa92e78e7e1148fee9d9f82b824ff38739a4f8982",
+    "tests/test_planning.py": "9b04d8e585bb13f3b52b296a8247662cbe33c7c5b557b54a2fa8adf49bc68915"
+  }
+}

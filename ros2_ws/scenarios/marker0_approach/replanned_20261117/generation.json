@@ -1,0 +1,13 @@
+{
+  "planner": "ros2_ws/drone_arena",
+  "command": "python3 tools/plan_marker0.py --output-dir scenarios/marker0_approach/replanned_20261117 --height 1 --forward 2 --left 0 --marker-height 1.3 --code-width .21 --code-height .20 --standoff 1 --start-xy 2.5 2.5 --bounds-min 0 0 -1 --bounds-max 7 5 4",
+  "planner_sources_sha256": {
+    "arena_planner/model.py": "4dde4e90f603de77051c4f30eeed71463a50e6320c9cb2e2a711d3887419ca7d",
+    "arena_planner/trajectory.py": "48bc8e5a431f87c9e3f2e6e5887e974231b2d4785896acdd969899a30c65defd",
+    "arena_planner/visualize.py": "2c1d8a5e43a0e05607014f2e904f020099f094abea51a0491cd41c6009927f0e"
+  },
+  "physical_floor_z": 0.0,
+  "ground_body_z": 0.04,
+  "bounds_are_computational_not_surveyed": true,
+  "validation": "57 tests passed; recorded boundary failure regression and full rendered trial passed; no hardware flight performed"
+}

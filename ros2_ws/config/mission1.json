@@ -1,0 +1,16 @@
+{
+  "camera_file": "camera_raw.json",
+  "camera": {"R_body_camera": null, "t_body_camera": null, "extrinsics_verified": false, "metric_verified": false},
+  "registration": {"arena_start": [2, 1, 1.2], "yaw": 1.5707963268, "verified": false},
+  "camera_latency_s": null,
+  "gate_contour_verified": false,
+  "speed": 0.3, "acceleration": 0.3, "yaw_rate": 0.6,
+  "vision_timeout": 0.35, "search_timeout": 12.0, "dwell_s": 0.7,
+  "max_odom_sigma": 0.5, "gate_blind_timeout": 10.0,
+  "position_tolerance": 0.10, "settle_speed": 0.08,
+  "map_innovation_limit": 0.8, "body_radius": 0.12, "margin": 0.10,
+  "min_battery_v": 3.4, "max_ekf_variance": 0.5,
+  "velocity_noise_mps": 0.08, "drift_mps": 0.015,
+  "initial_sigma_m": 0.10, "gate_uncertainty_m": 0.15,
+  "min_marker_side_px": 10, "max_reprojection_px": 2.0
+}

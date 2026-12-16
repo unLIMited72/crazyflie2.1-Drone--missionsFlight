@@ -1,0 +1,258 @@
+mode: DRY_RUN
+enable_flight: false
+camera_host: aideck.local
+camera_port: 5000
+radio_uri: radio://0/82/2M/E7E7E7E777
+run_root: runs/aruco_drop
+viewer: false
+control_hz: 50.0
+marker_id: 4
+code_width_m: 0.21
+code_height_m: 0.2
+code_dimensions_verified: true
+marker_center_height_m: 1.0
+pad_height_m: 0.27
+pad_size_m:
+- 0.22
+- 0.22
+pad_offset_body_m: null
+R_body_camera:
+- - 0
+  - 0
+  - 1
+- - -1
+  - 0
+  - 0
+- - 0
+  - -1
+  - 0
+t_body_camera_m:
+- 0.025
+- 0.0
+- 0.01
+extrinsics_verified: true
+metric_verified: false
+takeoff_height_m: 0.65
+max_forward_mps: 0.4
+min_forward_mps: 0.3
+max_lateral_mps: 0.15
+max_yaw_rate_rps: 0.4
+center_gain: 0.2
+yaw_gain: 0.5
+vertical_gain: 0.15
+vertical_speed_mps: 0.04
+center_tolerance: 0.08
+yaw_tolerance_rad: 0.15
+near_fraction: 0.78
+edge_margin_px: 5.0
+max_reprojection_px: 2.0
+min_marker_side_px: 8.0
+min_pose_distance_m: 0.1
+max_pose_distance_m: 4.0
+near_max_distance_m: 0.22
+observations: 3
+stable_s: 0.15
+corner_jump_px: 15.0
+marker_timeout_s: 0.35
+telemetry_timeout_s: 0.75
+slow_telemetry_timeout_s: 1.5
+max_tilt_deg: 20.0
+min_battery_v: 3.1
+battery_low_hold_s: 3.0
+max_height_m: 1.1
+max_travel_m: 4.0
+max_speed_mps: 0.75
+max_altitude_step_m: 0.1
+tof_disagreement_change_m: 0.1
+ascent_m: 0.0
+max_ascent_m: 0.12
+height_tolerance_m: 0.025
+stabilize_s: 1.0
+stop_speed_mps: 0.04
+takeoff_speed_mps: 0.2
+landing_speed_mps: 0.05
+height_lead_m: 0.05
+ground_height_max_m: 0.07
+ground_tof_max_m: 0.08
+ground_stable_s: 0.7
+preflight_stable_s: 2.0
+state_timeout_s: 30.0
+experiment_timeout_s: 120.0
+approval_timeout_s: 10.0
+post_stop_record_s: 3.0
+enable_drop: false
+bench_props_removed: false
+bench_fixed: false
+drop_cushion_confirmed: false
+pad_registration_verified: false
+max_drop_height_m: 0.3
+frame_queue_size: 32
+pad_center_estimator_m: null
+pad_xy_tolerance_m: 0.04
+max_drop_tilt_deg: 5.0
+experiment_stage: APPROACH_ONLY
+vehicle_mass_kg: 0.035
+braking_acceleration_mps2: 0.15
+stopping_margin_m: 0.02
+control_latency_allowance_s: 0.2
+camera_socket_timeout_s: 2.0
+camera_reconnect_s: 1.0
+disarm_confirmation_timeout_s: 3.0
+require_ground_marker: false
+prediction_max_s: 3.0
+prediction_max_travel_m: 0.3
+prediction_initial_uncertainty_m: 0.04
+prediction_uncertainty_growth_mps: 0.03
+prediction_max_uncertainty_m: 0.15
+prediction_min_distance_m: 0.22
+prediction_speed_mps: 0.4
+search_yaw_amplitude_rad: 0.35
+search_period_s: 6.0
+extrinsics_measured: false
+camera_profile: m1_operator_accepted
+camera_assumptions_accepted: true
+arming_settle_s: 1.0
+arming_timeout_s: 3.0
+ground_body_z_m: 0.04
+ground_height_tolerance_m: 0.04
+ground_speed_mps: 0.05
+continue_without_valid_flow: true
+flow_invalid_max_horizontal_mps: 0.4
+telemetry_max_age_s:
+  A: 0.75
+  B: 0.75
+  D: 1.5
+  E: 1.5
+  F: 1.5
+  G: 3.0
+takeoff_target_tolerance_m: 0.05
+takeoff_arrival_tolerance_m: 0.1
+takeoff_command_tolerance_m: 0.01
+takeoff_arrival_speed_mps: 0.35
+airborne_height_error_m: 0.12
+reset_estimator_before_logging: true
+telemetry_age_checks: false
+initial_search_enabled: true
+initial_search_forward_m: 1.2
+initial_search_speed_mps: 0.2
+initial_search_max_s: 20.0
+initial_search_yaw_tolerance_rad: 0.35
+m1_max_ekf_variance: 0.5
+m1_takeoff_timeout_s: 20.0
+m1_max_local_height_m: 1.6
+forward_alignment_error: 0.6
+forward_yaw_tolerance_rad: 0.6
+slowdown_distance_m: 0.65
+near_forward_min_mps: 0.02
+prediction_expiry_enabled: false
+travel_limit_basis: command_integral
+air_stop_max_height_m: 1.1
+air_stop_max_tilt_deg: 10.0
+
+# M3 trigger occurs after the post-takeoff stable interval. No synthetic observations.
+m3_enabled: false
+m3_stabilize_s: 0.5
+m3_stabilize_height_tolerance_m: 0.05
+m3_session:
+  stationary: true
+  pad_height_m: 0.27
+  pad_width_m: 0.22
+  pad_length_m: 0.22
+  height_sigma_m: 0.01
+  target_id: 4
+  sensor_z_body_m: 0.0  # provisional; calibrate sensor plane offset before fusion trials
+  edge_margin_m: 0.02
+m3_marker_to_pad_horizontal_m: [0.15, 0.0] # toward camera, lateral; approximate 0.10-0.15m
+m3_marker_to_pad_vertical_m: -0.73
+
+# Keep the calibrated takeoff altitude throughout marker guidance.
+fixed_approach_height: true
+
+# Marker-stop test: metric lateral tolerance and correction during advance; fixed height.
+stop_planar_alignment: true
+stop_camera_distance_m: 0.16
+stop_distance_tolerance_m: 0.04
+stop_min_fraction: 0.45
+air_stop_speed_mps: 0.10
+
+tof_dropout_grace_s: 0.5
+m3_stabilize_speed_mps: 0.15
+
+# MARKER_STOP_TEST: raw ToF health is diagnostic; keep guidance at locked height.
+continue_fixed_height_on_tof_invalid: true
+
+# User-confirmed pad is 10-15cm toward camera, lateral offset zero.
+require_pad_projection: true
+pad_offset_toward_camera_m: 0.15
+pad_projection_tolerance_m: 0.09 # drone origin projection; not whole vehicle footprint
+
+# Automatic marker -> fixed pad cf_world observations; uncertainties are model estimates.
+m3_attitude_max_gap_s: 0.075
+m3_attitude_sigma_rad: 0.01745
+m3_state_latency_allowance_s: 0.01
+m3_layout_sigma_m: 0.01
+m3_extrinsic_sigma_m: 0.01
+m3_pixel_sigma_px: 0.75
+m3_stationary_velocity_sigma_mps: 0.01
+
+# User-selected observation reference: PC receive time, NOT camera exposure time.
+m3_time_reference: host_receive
+m3_image_delay_allowance_s: 0.025 # modeling allowance only; true transport delay is unknown
+m3_unknown_speed_mps: 0.3
+continue_navigation_on_timeout: true
+continue_on_logging_error: true
+m3_start_requires_observation: true
+
+# baseline_v2: latched measured marker range + raw ToF decrease -> two short forward pulses then air stop.
+tof_jump_stop_enabled: true
+tof_jump_threshold_m: 0.08
+tof_jump_window_s: 0.75 # raw changes spread across multiple samples
+tof_trigger_max_age_s: 0.25
+tof_marker_arm_distance_m: 0.57 # measured or anchored-predicted body-origin to marker-center slant distance
+
+# Visual approach only; independent of the latched 57cm + raw ToF stop.
+alignment_frame_max_age_s: 0.15
+alignment_yaw_filter_s: 0.25
+alignment_forward_accel_mps2: 0.3
+
+# User-requested forward setpoints immediately before ToF STOP/disarm.
+# Commanded speed, not a measured speed target to wait for.
+tof_stop_pulse_enabled: true
+tof_stop_pulse_speed_mps: 1.0
+tof_stop_pulse_duration_s: 0.05
+
+# Twice the visual centering/yaw gains and caps; initial search is unchanged.
+alignment_speed_scale: 2.0
+# Metric body-FLU lateral deadband and continuous correction while advancing.
+alignment_lateral_tolerance_m: 0.10
+alignment_lateral_gain_s: 0.5 # multiplied by alignment_speed_scale=2
+alignment_correction_forward_fraction: 0.25
+# Two successfully transmitted forward packets, each followed by 50ms.
+tof_stop_pulse_count: 2
+
+# Sensor acquisition is nominally 25ms; radio logs are multiples of10ms.
+tof_log_period_ms: 20
+
+# One real marker pose permits continuous relative prediction after image loss.
+continue_predicted_approach: true
+tof_allow_predicted_marker_arm: true
+
+# One absolute roll0/pitch0 + existing-height setpoint after the two forward pulses.
+tof_stop_level_enabled: true
+tof_stop_level_duration_s: 0.05
+
+# Moving LIMO Pro: nominal test speed 0.2 m/s, NOT an injected velocity.
+# Public maximum 1 m/s exceeds this initial approach envelope.
+target_ff_enabled: true
+target_ff_nominal_rover_mps: 0.2
+target_ff_window_s: 0.6
+target_ff_min_span_s: 0.15
+target_ff_timeout_s: 0.5
+target_ff_max_target_mps: 1.2
+target_ff_max_residual_m: 0.06
+target_ff_max_command_mps: 0.65
+target_ff_max_lateral_mps: 0.3
+
+# Applied firmware A: shared AppChannel START(1), no host motorPowerSet writes.
+motor_power_ramp_enabled: false
+landing_backend: firmware_a

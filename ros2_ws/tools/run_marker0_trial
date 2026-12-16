@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+source /opt/ros/humble/setup.bash
+source "$root/install/setup.bash"
+exec ros2 launch cf_mission1 marker0_trial.launch.py \
+  reference:="$root/scenarios/marker0_approach/replanned_20261117/reference.json" \
+  settings:="$root/scenarios/marker0_approach/replanned_20261117/settings.json" "$@"

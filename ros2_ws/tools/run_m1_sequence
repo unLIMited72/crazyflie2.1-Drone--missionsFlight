@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -eo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+if [ "$#" -lt 1 ]; then echo "Usage: $0 PREPARED_DIRECTORY [ROS launch arguments]" >&2; exit 2; fi
+bundle="$(realpath "$1")"
+shift
+for arg in "$@"; do
+  case "$arg" in
+    mode:=*|reference:=*|settings:=*)
+      echo "Prepare a new bundle instead of overriding mode/reference/settings." >&2
+      exit 2;;
+  esac
+done
+source /opt/ros/humble/setup.bash
+source "$root/install/setup.bash"
+# Validate with installed code before starting either hardware process.
+python3 - "$bundle" <<'PY'
+import sys
+from pathlib import Path
+from cf_mission1.sequence import check_bundle
+check_bundle(Path(sys.argv[1]))
+PY
+mkdir -p "$root/results"
+record_dir="$(mktemp -d "$root/results/m1_sequence_XXXXXX")"
+export ROS_LOG_DIR="${ROS_LOG_DIR:-$record_dir/ros}"
+exec ros2 launch cf_mission1 m1.launch.py mode:=marker_sequence \
+ reference:="$bundle/reference.json" settings:="$bundle/settings.json" \
+ record:="$record_dir/commands.jsonl" io_record:="$record_dir/io.jsonl" "$@"

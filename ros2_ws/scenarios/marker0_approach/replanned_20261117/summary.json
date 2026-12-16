@@ -1,0 +1,40 @@
+{
+  "status": "REFERENCE_ONLY_ASSUMED_LAYOUT",
+  "marker_id": 0,
+  "start_airborne": [
+    2.5,
+    2.5,
+    1.0
+  ],
+  "marker_position": [
+    4.5,
+    2.5,
+    1.3
+  ],
+  "approach_endpoint": [
+    3.5,
+    2.5,
+    1.3
+  ],
+  "standoff_m": 1.0,
+  "code_width_m": 0.21,
+  "code_height_m": 0.2,
+  "legacy_code_size_is_bounding_square": true,
+  "print_size_is_assumed": true,
+  "duration_s": 9.8,
+  "samples": 197,
+  "maximum_speed_mps": 0.2,
+  "includes_takeoff": false,
+  "includes_gate": false,
+  "flight_authorized": false,
+  "existing_full_m1_runtime_compatible": false,
+  "marker_trial_runtime_compatible": true,
+  "reason": "Use marker_trial ROS mode; full M1 mode still requires a gate",
+  "warnings": [
+    "start: assumed geometry",
+    "marker0: assumed geometry",
+    "Arena boundaries/connections are assumptions",
+    "Camera FOV/detection range unverified",
+    "Local ↔ arena registration unverified"
+  ]
+}

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+export PYTHONPATH="$root/src/cf_mission1${PYTHONPATH:+:$PYTHONPATH}"
+cd "$root"
+python3 - <<'PY'
+import json
+from pathlib import Path
+from cf_mission1.reference import Reference,load_settings
+from cf_mission1.calibration import RawCalibration
+base=Path('scenarios/marker0_approach/replanned_20261117')
+r=Reference.load(base/'reference.json',mode='marker_trial');s=load_settings(base/'settings.field.json')
+c=RawCalibration(s['camera_file'])
+print(json.dumps(dict(reference=str(base/'reference.json'),settings=str(base/'settings.field.json'),markers=r.markers,takeoff_height=s['trial']['takeoff_height_m'],hold_s=s['trial']['hold_s'],vision_age_checks=s['vision_age_checks'],experimental=s['experimental'],calibration=c.summary(),hardware_connected=False),indent=2,ensure_ascii=False))
+PY

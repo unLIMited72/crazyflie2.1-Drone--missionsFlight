@@ -1,0 +1,119 @@
+{
+  "defaults": {
+    "standoff_m": null,
+    "trigger_radius_m": 0.1
+  },
+  "markers": {},
+  "telemetry_delay_multiplier": 5.0,
+  "command_watchdog_s": 0.75,
+  "sequence_guidance": {
+    "min_observations": 3,
+    "observation_gap_s": 0.75,
+    "blind_travel_m": 0.12,
+    "consistency_m": 0.3,
+    "search_timeout_s": 60.0,
+    "search_yaw_amplitude_rad": 0.65,
+    "search_period_s": 6.0,
+    "alignment_step_m": 0.02,
+    "degraded_speed_mps": 0.12,
+    "completion_yaw_rad": 0.35,
+    "bearing_min_side_px": 5.0,
+    "bearing_speed_mps": 0.06,
+    "bearing_max_travel_m": 0.3,
+    "bearing_max_time_s": 5.0,
+    "bearing_yaw_tolerance_rad": 0.2,
+    "endpoint_tolerance_m": 0.05,
+    "moving_search_yaw_rad": 0.25,
+    "search_lateral_m": 0.4,
+    "search_forward_m": 0.2,
+    "search_backward_m": 0.25,
+    "search_vertical_m": 0.15,
+    "search_leg_timeout_s": 8.0
+  },
+  "link_recovery": {
+    "enabled": true,
+    "soft_age_s": 0.25,
+    "max_gap_s": 1.5,
+    "unknown_speed_mps": 0.3
+  },
+  "radio_log_period_ms": {
+    "C": 200,
+    "D": 200,
+    "H": 500
+  },
+  "min_battery_v": 3.1,
+  "gate_guidance": {
+    "speed_mps": 0.5,
+    "stop_hold_s": 2.0,
+    "aim_up_m": 0.0,
+    "retry_search": true,
+    "depth_tolerance_m": 0.15,
+    "vertical_tolerance_m": 0.1,
+    "align_tolerance_m": 0.1,
+    "align_speed_mps": 0.15,
+    "brake_acceleration": 0.5,
+    "ring_style_alignment": true,
+    "min_observations": 2,
+    "observation_gap_s": 1.0,
+    "consistency_m": 0.3,
+    "yaw_tolerance_rad": 0.25,
+    "confirmed_update_step_m": 0.02
+  },
+  "firmware_profile": "baseline_v2",
+  "tof_health_grace_s": 0.3,
+  "landing_guidance": {
+    "max_height_lead_m": 0.06,
+    "near_ground_m": 0.3,
+    "near_ground_speed_mps": 0.05,
+    "height_disagreement_m": 0.15,
+    "absolute_agreement_m": 0.08,
+    "range_speed_limit_mps": 0.35,
+    "vertical_speed_limit_mps": 0.3,
+    "recovery_s": 0.5,
+    "range_window_s": 0.25,
+    "max_up_height_error_m": 0.02,
+    "recovery_timeout_s": 2.0,
+    "negative_error_recovery_m": 0.02,
+    "negative_recovery_rate_mps": 0.2
+  },
+  "gate_perception": {
+    "mode": "panel_opening",
+    "min_score": 36.0,
+    "ambiguity_score_gap": 6.0,
+    "clahe_clip_limit": 0.0,
+    "tracked_association_m": 0.3,
+    "known_width_pose": true,
+    "marker_board": {
+      "code_width_m": 0.21,
+      "code_height_m": 0.2,
+      "layout_assumed": true,
+      "markers": [
+        {
+          "id": 1,
+          "right_m": 0.0,
+          "up_m": 0.55
+        },
+        {
+          "id": 2,
+          "right_m": 0.65,
+          "up_m": 0.55
+        },
+        {
+          "id": 3,
+          "right_m": 0.65,
+          "up_m": 0.0
+        }
+      ]
+    }
+  },
+  "m3": {
+    "entry_left_m": 0.0,
+    "scan_yaw_rad": 0.12,
+    "road_yaw_correction": true,
+    "wait_for_rover_straight": true,
+    "straight_observation_s": 0.3,
+    "entry_forward_m": 0.4,
+    "entry_fixed_yaw": true
+  },
+  "battery_low_hold_s": 3.0
+}

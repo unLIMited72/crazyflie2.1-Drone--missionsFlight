@@ -1,0 +1,22 @@
+# Raw 160x160 image geometry. R is rectification, not camera-to-body rotation.
+# Status: PROVISIONAL_REQUIRES_STABILITY_AND_METRIC_VALIDATION
+image_width: 160
+image_height: 160
+camera_name: aideck_160x160
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [92.67435378941106, 0.0, 79.87387367802873, 0.0, 92.61620306598999, 80.5759853027277, 0.0, 0.0, 1.0]
+distortion_model: plumb_bob
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [-0.06966254417545603, 0.0, 0.0, 0.0, 0.0]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [92.67435378941106, 0.0, 79.87387367802873, 0.0, 0.0, 92.61620306598999, 80.5759853027277, 0.0, 0.0, 0.0, 1.0, 0.0]

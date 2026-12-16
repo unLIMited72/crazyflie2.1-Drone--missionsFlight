@@ -1,0 +1,17 @@
+{
+  "changed_baseline_files": [
+    "bindings/setup.py",
+    "src/deck/drivers/src/flowdeck_v1v2.c",
+    "src/modules/interface/kalman_core/mm_flow.h",
+    "src/modules/interface/stabilizer_types.h",
+    "src/modules/src/Kbuild",
+    "src/modules/src/estimator/estimator_kalman.c",
+    "src/modules/src/kalman_core/Kbuild",
+    "src/modules/src/kalman_core/mm_flow.c",
+    "src/modules/src/platformservice.c"
+  ],
+  "baseline_files_checked": 12078,
+  "log": 584,
+  "param": 336
+}
+PASS: v2 source preservation, original baseline integrity, exact full ELF interfaces and config

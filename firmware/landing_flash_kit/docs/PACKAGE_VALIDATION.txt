@@ -1,0 +1,7 @@
+PASS: check does not initialize radio or instantiate Bootloader
+PASS: cold/warm select only the original A BIN and cf2/stm32/fw, cleanup loader
+PASS: flash error returns failure and closes mocked loader
+PASS: image verification failure blocks all radio access
+PASS: Python syntax; SDK and all A artifacts copied byte-for-byte
+Environment: Linux/Python3.10/cflib0.1.34. Radio and flash API mocked.
+Not exercised: actual radio/flash/flight, fresh online pip installation, Windows runtime.

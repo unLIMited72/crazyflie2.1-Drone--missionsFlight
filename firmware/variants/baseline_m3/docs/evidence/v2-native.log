@@ -1,0 +1,27 @@
+PASS: valid 2cm ground measurements update without isolation
+PASS: ground invalid measurements do not latch; takeoff qualifies above 15cm
+PASS: arming requires flying and full 200ms qualification
+PASS: first obstacle sample rejected with exactly unchanged state and covariance
+PASS: stable obstacle and timeout never force fusion
+PASS: prediction drifting onto obstacle cannot replace accepted-floor anchor
+PASS: three new floor samples recover including unresolved; five-update soft start
+PASS: invalid input breaks recovery streak
+PASS: measurement gap breaks recovery streak
+PASS: timeout advances even with no ToF arrivals
+PASS: normal descent and landing remain accepted; sustained nonflight resets guard
+PASS: brief flying-flag dropout cannot release obstacle hold
+PASS: large distance change explained by prediction is not classified as obstacle
+PASS: tilt-induced range shortening follows original projection model
+PASS: stale future and duplicate timestamps rejected
+PASS: EKF reset clears hold and rejects pre-reset queued samples
+PASS: timestamp rollover preserves qualification and jump detection
+PASS: invalid numeric input attitude and noise never reach scalar update
+PASS: normal ToF plus unchanged Flow replay is bit-identical to original S/P
+PASS: original model is pulled down by obstacle while guarded model is not
+PASS: real prediction and uncertainty continue during rejected measurements
+PASS: unexplained short measurement after a gap is held instead of blindly reaccepted
+PASS: 25ms initial threshold separates 7.5cm change from 9cm jump
+PASS: 50ms cadence uses actual elapsed time: 11cm accepted, 15cm held
+PASS: recovery uses the actual new measurement with 3x standard deviation, not a dummy
+PASS: documented limitation: slow surface transitions are not gate detection
+PASS: 26 native scenarios

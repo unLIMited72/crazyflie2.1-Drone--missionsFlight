@@ -1,0 +1,58 @@
+{
+  "platform": "Crazyflie 2.1 + AI-deck 1.1",
+  "sensor": "HM01B0-MNA",
+  "model_id": "0x01B0",
+  "silicon_revision": "0x03",
+  "format": "HALF / 2x2 binning",
+  "sensor_output_wh": [
+    162,
+    162
+  ],
+  "crop_px": {
+    "top": 1,
+    "left": 1,
+    "right": 1,
+    "bottom": 1
+  },
+  "stored_wh": [
+    160,
+    160
+  ],
+  "dtype": "uint8",
+  "channels": 1,
+  "orientation_register": "0x03",
+  "orientation_already_applied": true,
+  "pixel_clock_hz": 6000000,
+  "configured_sensor_fps": 60,
+  "recorded_fps_is_not_sensor_fps": true,
+  "cpx_spi_hz": 30000000,
+  "calibration_capture": {
+    "AE": false,
+    "integration_ms": 10,
+    "analog_gain": 2,
+    "digital_gain": 1
+  },
+  "latest_user_reported_firmware": {
+    "AE": true,
+    "RAM_first_frame_integration_ms": 14.17,
+    "RAM_first_frame_analog_gain": 4,
+    "digital_gain": 1,
+    "flash_tool_completed": true,
+    "flash_readback_verified": false,
+    "power_cycle_boot_verified": false
+  },
+  "checkerboard": {
+    "squares_columns_rows": [
+      6,
+      5
+    ],
+    "inner_corners_columns_rows": [
+      5,
+      4
+    ],
+    "square_m": 0.06,
+    "square_size_source": "user confirmed 6cm x 6cm",
+    "flatness_verified": false
+  },
+  "source": "User supplied JTAG register dump and run-ae / flash-ae logs; local calibration reports."
+}

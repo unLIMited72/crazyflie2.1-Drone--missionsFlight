@@ -1,0 +1,36 @@
+{
+  "status": "REFERENCE_ONLY_ASSUMED_LAYOUT",
+  "marker_id": 0,
+  "start_airborne": [
+    1.0,
+    2.0,
+    1.0
+  ],
+  "marker_position": [
+    3.0,
+    2.0,
+    1.3
+  ],
+  "approach_endpoint": [
+    2.0,
+    2.0,
+    1.3
+  ],
+  "standoff_m": 1.0,
+  "code_size_m": 0.16,
+  "duration_s": 9.8,
+  "samples": 197,
+  "maximum_speed_mps": 0.2,
+  "includes_takeoff": false,
+  "includes_gate": false,
+  "flight_authorized": false,
+  "existing_full_m1_runtime_compatible": false,
+  "reason": "Current full M1 runtime requires a terminal gate; single-marker trial mode is a separate change",
+  "warnings": [
+    "start: assumed geometry",
+    "marker0: assumed geometry",
+    "Arena boundaries/connections are assumptions",
+    "Camera FOV/detection range unverified",
+    "Local ↔ arena registration unverified"
+  ]
+}

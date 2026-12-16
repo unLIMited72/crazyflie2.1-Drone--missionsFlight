@@ -1,0 +1,9 @@
+A: 24 bytes, 20 Hz, types match ELF
+B: 16 bytes, 20 Hz, types match ELF
+C: 24 bytes, 20 Hz, types match ELF
+D: 22 bytes, 10 Hz, types match ELF
+E: 10 bytes, 10 Hz, types match ELF
+F: 18 bytes, 10 Hz, types match ELF
+G: 9 bytes, 5 Hz, types match ELF
+H: 12 bytes, 5 Hz, types match ELF
+PASS: 604 unique linked logs; ddHealth 10 + ddSafety 1; all configured types verified

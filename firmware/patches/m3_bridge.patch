@@ -1,0 +1,2958 @@
+diff --git a/bindings/setup.py b/bindings/setup.py
+index 20bb3afb..374be2bd 100644
+--- a/bindings/setup.py
++++ b/bindings/setup.py
+@@ -53,6 +53,9 @@ fw_sources = [
+     "src/modules/src/kalman_core/mm_pose.c",
+     "src/modules/src/outlierfilter/outlierFilterTdoa.c",
+     "src/modules/src/kalman_core/mm_tof.c",
++    "src/modules/src/kalman_core/tof_guard.c",
++    "src/modules/src/kalman_core/m3_fusion.c",
++    "src/modules/src/m3_protocol.c",
+     "src/modules/src/kalman_core/mm_flow.c",
+     "src/modules/src/kalman_core/mm_distance.c",
+ ]
+diff --git a/src/deck/drivers/src/flowdeck_v1v2.c b/src/deck/drivers/src/flowdeck_v1v2.c
+index c0f0a532..9784fb26 100755
+--- a/src/deck/drivers/src/flowdeck_v1v2.c
++++ b/src/deck/drivers/src/flowdeck_v1v2.c
+@@ -30,6 +30,7 @@
+ #include "log.h"
+ #include "param.h"
+ #include "pmw3901.h"
++#include "dd_health.h"
+ #include "sleepus.h"
+ 
+ #include "stabilizer_types.h"
+@@ -87,13 +88,17 @@ static void flowdeckTask(void *param)
+   while(1) {
+     vTaskDelay(10);
+ 
+-    pmw3901ReadMotion(NCS_PIN, &currentMotion);
++    const bool readOk = pmw3901ReadMotion(NCS_PIN, &currentMotion);
+ 
+     // Flip motion information to comply with sensor mounting
+     // (might need to be changed if mounted differently)
+     int16_t accpx = -currentMotion.deltaY;
+     int16_t accpy = -currentMotion.deltaX;
+ 
++    // Observe the existing eligibility test; SPI completion does not prove that a sensor is connected.
++    const bool outlier = abs(accpx) >= OULIER_LIMIT || abs(accpy) >= OULIER_LIMIT;
++    ddHealthFlow(currentMotion.motion, readOk && !outlier && currentMotion.motion == 0xB0, outlier, !readOk);
++
+     // Outlier removal
+     if (abs(accpx) < OULIER_LIMIT && abs(accpy) < OULIER_LIMIT) {
+ 
+@@ -116,6 +121,8 @@ static void flowdeckTask(void *param)
+ 
+     // Form flow measurement struct and push into the EKF
+     flowMeasurement_t flowData;
++    flowData.timestamp = T2M(xTaskGetTickCount());
++    flowData.m3Valid = readOk && currentMotion.motion == 0xB0 && currentMotion.squal >= 10;
+     flowData.stdDevX = stdFlow;
+     flowData.stdDevY = stdFlow;
+     flowData.dt = (float)(usecTimestamp()-lastTime)/1000000.0f;
+diff --git a/src/deck/drivers/src/zranger2.c b/src/deck/drivers/src/zranger2.c
+index d7ea5f48..40e17a38 100644
+--- a/src/deck/drivers/src/zranger2.c
++++ b/src/deck/drivers/src/zranger2.c
+@@ -40,6 +40,7 @@
+ 
+ #include "i2cdev.h"
+ #include "zranger2.h"
++#include "dd_health.h"
+ #include "vl53l1x.h"
+ 
+ #include "cf_math.h"
+@@ -59,27 +60,36 @@ static bool isInit;
+ 
+ NO_DMA_CCM_SAFE_ZERO_INIT static VL53L1_Dev_t dev;
+ 
+-static uint16_t zRanger2GetMeasurementAndRestart(VL53L1_Dev_t *dev)
++/* Keep raw logs/health semantics. Only valid, positive samples may reach EKF.
++ * API failures never consume an uninitialized range. */
++static bool zRanger2GetMeasurementAndRestart(VL53L1_Dev_t *dev, uint16_t *range, bool *valid)
+ {
+-    VL53L1_Error status = VL53L1_ERROR_NONE;
+-    VL53L1_RangingMeasurementData_t rangingData;
+-    uint8_t dataReady = 0;
+-    uint16_t range;
+-
+-    while (dataReady == 0)
+-    {
+-        status = VL53L1_GetMeasurementDataReady(dev, &dataReady);
++    *valid = false;
++    VL53L1_RangingMeasurementData_t data;
++    uint8_t ready = 0;
++    while (!ready) {
++        VL53L1_Error error = VL53L1_GetMeasurementDataReady(dev, &ready);
++        if (error != VL53L1_ERROR_NONE) {
++            ddHealthTof(255, false, true);
++            return false;
++        }
+         vTaskDelay(M2T(1));
+     }
+-
+-    status = VL53L1_GetRangingMeasurementData(dev, &rangingData);
+-    range = rangingData.RangeMilliMeter;
+-
+-    VL53L1_StopMeasurement(dev);
+-    status = VL53L1_StartMeasurement(dev);
+-    status = status;
+-
+-    return range;
++    VL53L1_Error error = VL53L1_GetRangingMeasurementData(dev, &data);
++    VL53L1_Error stopError = VL53L1_StopMeasurement(dev);
++    VL53L1_Error startError = VL53L1_StartMeasurement(dev);
++    bool apiError = error != VL53L1_ERROR_NONE || stopError != VL53L1_ERROR_NONE
++                    || startError != VL53L1_ERROR_NONE;
++    if (error != VL53L1_ERROR_NONE) {
++        ddHealthTof(255, false, true);
++        return false;
++    }
++    *range = data.RangeMilliMeter;
++    *valid = !apiError && data.RangeStatus == 0 && *range > 0 && *range < RANGE_OUTLIER_LIMIT;
++    ddHealthTof(data.RangeStatus,
++                !apiError && data.RangeStatus == 0 && *range < RANGE_OUTLIER_LIMIT,
++                apiError);
++    return true;
+ }
+ 
+ void zRanger2Init(DeckInfo* info)
+@@ -131,13 +141,16 @@ void zRanger2Task(void* arg)
+   while (1) {
+     vTaskDelayUntil(&lastWakeTime, M2T(25));
+ 
+-    range_last = zRanger2GetMeasurementAndRestart(&dev);
++    bool measurementValid;
++    if (!zRanger2GetMeasurementAndRestart(&dev, &range_last, &measurementValid)) {
++      continue; // Keep previous range log; health explicitly marks the failure.
++    }
+     rangeSet(rangeDown, range_last / 1000.0f);
+ 
+     // check if range is feasible and push into the estimator
+     // the sensor should not be able to measure >5 [m], and outliers typically
+     // occur as >8 [m] measurements
+-    if (range_last < RANGE_OUTLIER_LIMIT) {
++    if (measurementValid) {
+       float distance = (float)range_last * 0.001f; // Scale from [mm] to [m]
+       float stdDev = expStdA * (1.0f  + expf( expCoeff * (distance - expPointA)));
+       rangeEnqueueDownRangeInEstimator(distance, stdDev, xTaskGetTickCount());
+diff --git a/src/drivers/interface/pmw3901.h b/src/drivers/interface/pmw3901.h
+index 18c06631..a235b46c 100644
+--- a/src/drivers/interface/pmw3901.h
++++ b/src/drivers/interface/pmw3901.h
+@@ -71,7 +71,7 @@ bool pmw3901Init(const deckPin_t csPin);
+  * @param csPin   Chip Select pin as defined in deck pinout driver.
+  * @param motion  A filled in motionBurst_t structure with the latest motion information
+  */
+-void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion);
++bool pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion);
+ 
+ 
+ #endif /* PMW3901_H_ */
+diff --git a/src/drivers/src/pmw3901.c b/src/drivers/src/pmw3901.c
+index 768c0760..ec34ff35 100644
+--- a/src/drivers/src/pmw3901.c
++++ b/src/drivers/src/pmw3901.c
+@@ -215,16 +215,16 @@ bool pmw3901Init(const deckPin_t csPin)
+   return isInit;
+ }
+ 
+-void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
++bool pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
+ {
+   uint8_t address = 0x16;
+ 
+   spiBeginTransaction(SPI_BAUDRATE_2MHZ);
+   digitalWrite(csPin,LOW);
+   sleepus(50);
+-  spiExchange(1, &address, &address);
++  bool addressOk = spiExchange(1, &address, &address);
+   sleepus(50);
+-  spiExchange(sizeof(motionBurst_t), (uint8_t*)motion, (uint8_t*)motion);
++  bool dataOk = spiExchange(sizeof(motionBurst_t), (uint8_t*)motion, (uint8_t*)motion);
+   sleepus(50);
+   digitalWrite(csPin, HIGH);
+   spiEndTransaction();
+@@ -233,4 +233,5 @@ void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
+   uint16_t realShutter = (motion->shutter >> 8) & 0x0FF;
+   realShutter |= (motion->shutter & 0x0ff) << 8;
+   motion->shutter = realShutter;
++  return addressOk && dataOk;
+ }
+diff --git a/src/modules/interface/dd_health.h b/src/modules/interface/dd_health.h
+new file mode 100644
+index 00000000..403795f6
+--- /dev/null
++++ b/src/modules/interface/dd_health.h
+@@ -0,0 +1,12 @@
++/* Diagnostic observation only; all entry points are task-context only. */
++#ifndef DD_HEALTH_H
++#define DD_HEALTH_H
++#include <stdint.h>
++#include <stdbool.h>
++void ddHealthFlow(uint8_t motion, bool valid, bool outlier, bool apiError);
++void ddHealthTof(uint8_t status, bool valid, bool apiError);
++void ddHealthFlowProcessed(void);
++void ddHealthTofProcessed(void);
++void ddHealthEkfReset(void);
++void ddHealthEkfBounds(bool withinBounds);
++#endif
+diff --git a/src/modules/interface/kalman_core/m3_fusion.h b/src/modules/interface/kalman_core/m3_fusion.h
+new file mode 100644
+index 00000000..927e5468
+--- /dev/null
++++ b/src/modules/interface/kalman_core/m3_fusion.h
+@@ -0,0 +1,9 @@
++#pragma once
++#include "m3.h"
++#include "kalman_core.h"
++#include "tof_guard.h"
++void m3FusionTick(m3State_t *s, kalmanCoreData_t *core, uint32_t now);
++int m3UpdateTof(m3State_t *s, kalmanCoreData_t *core, const tofMeasurement_t *tof,
++                tofGuard_t *guard, uint32_t now);
++int m3UpdateFlow(m3State_t *s, kalmanCoreData_t *core, const flowMeasurement_t *flow,
++                 const Axis3f *gyro, uint32_t now);
+diff --git a/src/modules/interface/kalman_core/mm_flow.h b/src/modules/interface/kalman_core/mm_flow.h
+index a4df03aa..143b07e5 100644
+--- a/src/modules/interface/kalman_core/mm_flow.h
++++ b/src/modules/interface/kalman_core/mm_flow.h
+@@ -29,3 +29,7 @@
+ 
+ // Measurements of flow (dnx, dny)
+ void kalmanCoreUpdateWithFlow(kalmanCoreData_t* this, const flowMeasurement_t *flow, const Axis3f *gyro);
++
++bool kalmanCoreUpdateWithFlowSurface(kalmanCoreData_t *core, const flowMeasurement_t *flow,
++                                    const Axis3f *gyro, float height, const float surfaceVelocity[3],
++                                    float velocityStd, float heightStd);
+diff --git a/src/modules/interface/kalman_core/mm_tof.h b/src/modules/interface/kalman_core/mm_tof.h
+index 46d0bc9a..56a60855 100644
+--- a/src/modules/interface/kalman_core/mm_tof.h
++++ b/src/modules/interface/kalman_core/mm_tof.h
+@@ -29,3 +29,7 @@
+ 
+ // Measurements of TOF from laser sensor
+ void kalmanCoreUpdateWithTof(kalmanCoreData_t* this, tofMeasurement_t *tof);
++
++#include "tof_guard.h"
++bool kalmanCoreUpdateWithTofGuarded(kalmanCoreData_t *this, tofMeasurement_t *tof,
++                                  tofGuard_t *guard, uint32_t nowMs, bool flying);
+diff --git a/src/modules/interface/kalman_core/tof_guard.h b/src/modules/interface/kalman_core/tof_guard.h
+new file mode 100644
+index 00000000..9c9f4a61
+--- /dev/null
++++ b/src/modules/interface/kalman_core/tof_guard.h
+@@ -0,0 +1,20 @@
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++
++typedef enum { TOF_GUARD_STARTUP, TOF_GUARD_NORMAL, TOF_GUARD_HOLD,
++               TOF_GUARD_UNRESOLVED } tofGuardMode_t;
++typedef struct {
++  tofGuardMode_t mode;
++  uint32_t resetMs, previousMs, qualifyMs, holdMs, anchorMs, groundMs;
++  float previousDistance, previousPrediction, anchorZ, anchorVz;
++  bool seen, qualifying, groundPending;
++  uint8_t recoveryCount, softenRemaining;
++} tofGuard_t;
++void tofGuardReset(tofGuard_t *g, uint32_t nowMs);
++void tofGuardTick(tofGuard_t *g, uint32_t nowMs, bool flying);
++/* sigma is sqrt(H P H' + measurement variance), projection is cos(angle).
++ * Return false means NO measurement update, never a synthetic measurement. */
++bool tofGuardAccept(tofGuard_t *g, uint32_t nowMs, uint32_t sampleMs,
++                    bool flying, bool valid, float distance, float prediction,
++                    float projection, float sigma, float worldVz, float *noiseScale);
+diff --git a/src/modules/interface/m3.h b/src/modules/interface/m3.h
+new file mode 100644
+index 00000000..8570522c
+--- /dev/null
++++ b/src/modules/interface/m3.h
+@@ -0,0 +1,57 @@
++/* M3 observation protocol v1. All wire integers are little endian.
++ * No commander/setpoint writes. Owned by the Kalman task, never a radio callback. */
++#pragma once
++#include <stdint.h>
++#include <stdbool.h>
++#include <stddef.h>
++#define M3_MAGIC 0xD3
++#define M3_VERSION 1
++#define M3_HEADER 14
++#define M3_PACKET 30
++#define M3_FRESH_MS 150u
++#define M3_LEASE_MS 500u
++#define M3_PAIR_MS 50u
++
++enum { M3_SYNC=1, M3_START=2, M3_PAD=3, M3_MOTION=4, M3_END=5, M3_QUERY=6, M3_STATUS=128 };
++enum { M3_OK, M3_BAD_PACKET, M3_BAD_SESSION, M3_OLD, M3_BAD_VALUE,
++       M3_BUSY, M3_EXPIRED, M3_OVERFLOW, M3_RESET, M3_UNSUPPORTED };
++enum { M3_BASE, M3_WAIT, M3_PAD_SURFACE, M3_TRANSITION, M3_EXIT, M3_LOCKED };
++enum { M3_BYPASS, M3_BLOCK, M3_USED };
++typedef struct {
++  float rel[3], sigma, yaw, tilt;
++  uint32_t stamp;
++  uint16_t seq, uncertainty;
++  bool valid;
++} m3Pad_t;
++typedef struct {
++  float vel[3], yawRate, sigma;
++  uint32_t stamp;
++  uint16_t seq, uncertainty;
++  bool valid;
++} m3Motion_t;
++typedef struct {
++  uint32_t session, retired, challenge, challengeMs, startMs, leaseMs, resetMs;
++  uint16_t controlSeq, rejected;
++  uint8_t startPayload[16];
++  bool active, stationary, risk, resetLocked;
++  float height, width, length, sigmaHeight, sensorZ, margin;
++  uint16_t target;
++  m3Pad_t pad, previousPad, pendingPad;
++  m3Motion_t motion, pendingMotion;
++  bool pendingPadSeen, pendingMotionSeen;
++  bool padSeen, motionSeen, visionPending;
++  uint8_t surface, reason, padCount, groundCount;
++  uint32_t lastTofStamp, lastFlowStamp, lastTofMs, lastFlowMs, lastVisionMs, lastVisionEnd;
++  bool tofSeen, flowSeen, tofUsed, flowUsed, visionUsed;
++  uint16_t tofCount, flowCount;
++} m3State_t;
++void m3Init(m3State_t *s, uint32_t now);
++void m3Reset(m3State_t *s, uint32_t now);
++void m3Tick(m3State_t *s, uint32_t now);
++void m3Abort(m3State_t *s, uint8_t reason);
++bool m3Fresh(uint32_t now, uint32_t stamp, uint16_t uncertainty);
++bool m3InputsFresh(const m3State_t *s, uint32_t now);
++/* Consumes only M3 packets. Header/payload lengths must match exactly. */
++uint8_t m3Receive(m3State_t *s, const uint8_t *data, size_t length, uint32_t now);
++void m3Status(const m3State_t *s, uint32_t now, uint32_t replySession,
++              uint16_t replySeq, uint8_t reason, uint8_t out[M3_PACKET]);
+diff --git a/src/modules/interface/m3_bridge.h b/src/modules/interface/m3_bridge.h
+new file mode 100644
+index 00000000..71f17da2
+--- /dev/null
++++ b/src/modules/interface/m3_bridge.h
+@@ -0,0 +1,7 @@
++#pragma once
++#include "m3.h"
++#include "crtp.h"
++void m3BridgeInit(void);
++bool m3BridgeIncoming(const CRTPPacket *packet);
++m3State_t *m3BridgePoll(uint32_t now);
++void m3BridgeReset(uint32_t now);
+diff --git a/src/modules/interface/stabilizer_types.h b/src/modules/interface/stabilizer_types.h
+index fac456e9..23851fd7 100644
+--- a/src/modules/interface/stabilizer_types.h
++++ b/src/modules/interface/stabilizer_types.h
+@@ -300,6 +300,7 @@ typedef struct flowMeasurement_s {
+   float stdDevX;      // Measurement standard deviation
+   float stdDevY;      // Measurement standard deviation
+   float dt;           // Time during which pixels were accumulated
++  bool m3Valid; // Internal metadata; original estimators ignore this field.
+ } flowMeasurement_t;
+ 
+ 
+diff --git a/src/modules/src/Kbuild b/src/modules/src/Kbuild
+index 874f9640..ec43f775 100644
+--- a/src/modules/src/Kbuild
++++ b/src/modules/src/Kbuild
+@@ -58,3 +58,7 @@ obj-y += estimator/
+ obj-y += cpx/
+ obj-y += p2pDTR/
+ obj-y += outlierfilter/
++
++obj-y += dd_health.o
++obj-y += m3_protocol.o
++obj-y += m3_bridge.o
+diff --git a/src/modules/src/dd_health.c b/src/modules/src/dd_health.c
+new file mode 100644
+index 00000000..3fee1cc6
+--- /dev/null
++++ b/src/modules/src/dd_health.c
+@@ -0,0 +1,78 @@
++/* Radio diagnostics, no sensor/EKF policy changes. See SENSOR_HEALTH_DESIGN.md. */
++#include "dd_health.h"
++#include "FreeRTOS.h"
++#include "task.h"
++#include "log.h"
++#include "estimator.h"
++
++typedef struct {
++  uint32_t lastValidMs;
++  uint8_t status;
++  bool valid, seen, apiError, observed;
++} SensorHealth;
++static SensorHealth flow, tof;
++static uint32_t flowReads, flowRejected, flowProcessed, tofProcessed, resets;
++static uint8_t bounds; /* 0 unknown, 1 within configured bounds, 2 out of bounds */
++
++static void observe(SensorHealth *s, uint8_t status, bool valid, bool apiError) {
++  const uint32_t now = T2M(xTaskGetTickCount());
++  taskENTER_CRITICAL();
++  s->observed = true;
++  s->status = status;
++  s->valid = valid;
++  s->apiError = apiError;
++  if (valid) { s->lastValidMs = now; s->seen = true; }
++  taskEXIT_CRITICAL();
++}
++void ddHealthFlow(uint8_t motion, bool valid, bool outlier, bool apiError) {
++  observe(&flow, motion, valid, apiError);
++  flowReads++;
++  if (outlier) { flowRejected++; }
++}
++void ddHealthTof(uint8_t status, bool valid, bool apiError) {
++  observe(&tof, status, valid, apiError);
++}
++void ddHealthFlowProcessed(void) { flowProcessed++; }
++void ddHealthTofProcessed(void) { tofProcessed++; }
++void ddHealthEkfReset(void) { resets++; bounds = 0; }
++void ddHealthEkfBounds(bool withinBounds) { bounds = withinBounds ? 1 : 2; }
++
++/* One atomic sensor snapshot: age[15:0], status[23:16], flags[27:24].
++ * Age is saturated; 65535 also means no valid sample yet. */
++static uint32_t sensorWord(uint32_t timestamp, void *data) {
++  SensorHealth s;
++  uint32_t now;
++  (void)timestamp;
++  taskENTER_CRITICAL();
++  s = *(SensorHealth *)data;
++  now = T2M(xTaskGetTickCount());
++  taskEXIT_CRITICAL();
++  uint32_t age = now - s.lastValidMs;
++  if (!s.seen || age > 65535) { age = 65535; }
++  return age | ((uint32_t)s.status << 16) | ((uint32_t)s.valid << 24)
++      | ((uint32_t)s.seen << 25) | ((uint32_t)s.apiError << 26) | ((uint32_t)s.observed << 27);
++}
++static uint32_t uptime(uint32_t timestamp, void *data) {
++  (void)timestamp; (void)data;
++  return T2M(xTaskGetTickCount());
++}
++static uint8_t estimatorType(uint32_t timestamp, void *data) {
++  (void)timestamp; (void)data;
++  return stateEstimatorGetType();
++}
++static logByFunction_t flowLog = {.acquireUInt32 = sensorWord, .data = &flow};
++static logByFunction_t tofLog = {.acquireUInt32 = sensorWord, .data = &tof};
++static logByFunction_t uptimeLog = {.acquireUInt32 = uptime};
++static logByFunction_t estimatorLog = {.acquireUInt8 = estimatorType};
++LOG_GROUP_START(ddHealth)
++LOG_ADD_BY_FUNCTION(LOG_UINT32, flowHealth, &flowLog)
++LOG_ADD_BY_FUNCTION(LOG_UINT32, tofHealth, &tofLog)
++LOG_ADD(LOG_UINT32, flowReadCnt, &flowReads)
++LOG_ADD(LOG_UINT32, flowRejectCnt, &flowRejected)
++LOG_ADD(LOG_UINT32, flowProcCnt, &flowProcessed)
++LOG_ADD(LOG_UINT32, tofProcCnt, &tofProcessed)
++LOG_ADD(LOG_UINT32, ekfResetCnt, &resets)
++LOG_ADD(LOG_UINT8, ekfBounds, &bounds)
++LOG_ADD_BY_FUNCTION(LOG_UINT8, estimator, &estimatorLog)
++LOG_ADD_BY_FUNCTION(LOG_UINT32, uptimeMs, &uptimeLog)
++LOG_GROUP_STOP(ddHealth)
+diff --git a/src/modules/src/estimator/estimator_kalman.c b/src/modules/src/estimator/estimator_kalman.c
+index a42e345c..ec263ef2 100644
+--- a/src/modules/src/estimator/estimator_kalman.c
++++ b/src/modules/src/estimator/estimator_kalman.c
+@@ -61,6 +61,7 @@
+ #include "kalman_core.h"
+ #include "kalman_core_params_defaults.h"
+ #include "kalman_supervisor.h"
++#include "dd_health.h"
+ 
+ #include "FreeRTOS.h"
+ #include "queue.h"
+@@ -90,6 +91,8 @@
+ #include "mm_tdoa.h"
+ #include "mm_flow.h"
+ #include "mm_tof.h"
++#include "m3_fusion.h"
++#include "m3_bridge.h"
+ #include "mm_yaw_error.h"
+ #include "mm_sweep_angles.h"
+ 
+@@ -158,6 +161,8 @@ static OutlierFilterLhState_t sweepOutlierFilterState;
+ 
+ // Indicates that the internal state is corrupt and should be reset
+ bool resetEstimation = false;
++static tofGuard_t tofGuard;
++static m3State_t *m3State;
+ 
+ static kalmanCoreParams_t coreParams = {
+   KALMAN_CORE_DEFAULT_PARAMS_INIT
+@@ -258,6 +263,9 @@ static void kalmanTask(void* parameters) {
+     // Add process noise every loop, rather than every prediction
+     kalmanCoreAddProcessNoise(&coreData, &coreParams, nowMs);
+ 
++    tofGuardTick(&tofGuard, nowMs, quadIsFlying);
++    m3State = m3BridgePoll(nowMs);
++    m3FusionTick(m3State, &coreData, nowMs);
+     updateQueuedMeasurements(nowMs, quadIsFlying);
+ 
+     if (kalmanCoreFinalize(&coreData))
+@@ -265,7 +273,9 @@ static void kalmanTask(void* parameters) {
+       STATS_CNT_RATE_EVENT(&finalizeCounter);
+     }
+ 
+-    if (! kalmanSupervisorIsStateWithinBounds(&coreData)) {
++    const bool withinBounds = kalmanSupervisorIsStateWithinBounds(&coreData);
++    ddHealthEkfBounds(withinBounds);
++    if (!withinBounds) {
+       resetEstimation = true;
+ 
+       if (nowMs > warningBlockTimeMs) {
+@@ -333,13 +343,20 @@ static void updateQueuedMeasurements(const uint32_t nowMs, const bool quadIsFlyi
+         }
+         break;
+       case MeasurementTypeTOF:
+-        kalmanCoreUpdateWithTof(&coreData, &m.data.tof);
++        m.data.tof.timestamp = T2M(m.data.tof.timestamp);
++        if (m3UpdateTof(m3State, &coreData, &m.data.tof, &tofGuard, nowMs) == M3_BYPASS) {
++          kalmanCoreUpdateWithTofGuarded(&coreData, &m.data.tof, &tofGuard, nowMs, quadIsFlying);
++        }
++        ddHealthTofProcessed();
+         break;
+       case MeasurementTypeAbsoluteHeight:
+         kalmanCoreUpdateWithAbsoluteHeight(&coreData, &m.data.height);
+         break;
+       case MeasurementTypeFlow:
+-        kalmanCoreUpdateWithFlow(&coreData, &m.data.flow, &gyroLatest);
++        if (m3UpdateFlow(m3State, &coreData, &m.data.flow, &gyroLatest, nowMs) == M3_BYPASS) {
++          kalmanCoreUpdateWithFlow(&coreData, &m.data.flow, &gyroLatest);
++        }
++        ddHealthFlowProcessed();
+         break;
+       case MeasurementTypeYawError:
+         kalmanCoreUpdateWithYawError(&coreData, &m.data.yawError);
+@@ -386,6 +403,9 @@ void estimatorKalmanInit(void)
+ 
+   uint32_t nowMs = T2M(xTaskGetTickCount());
+   kalmanCoreInit(&coreData, &coreParams, nowMs);
++  tofGuardReset(&tofGuard, nowMs);
++  m3BridgeReset(nowMs);
++  ddHealthEkfReset();
+ }
+ 
+ bool estimatorKalmanTest(void)
+diff --git a/src/modules/src/kalman_core/Kbuild b/src/modules/src/kalman_core/Kbuild
+index bacc492b..08865cf2 100644
+--- a/src/modules/src/kalman_core/Kbuild
++++ b/src/modules/src/kalman_core/Kbuild
+@@ -10,3 +10,5 @@ obj-y += mm_tdoa.o
+ obj-y += mm_tdoa_robust.o
+ obj-y += mm_tof.o
+ obj-y += mm_yaw_error.o
++obj-y += tof_guard.o
++obj-y += m3_fusion.o
+diff --git a/src/modules/src/kalman_core/m3_fusion.c b/src/modules/src/kalman_core/m3_fusion.c
+new file mode 100644
+index 00000000..0ad24e3d
+--- /dev/null
++++ b/src/modules/src/kalman_core/m3_fusion.c
+@@ -0,0 +1,144 @@
++/* Horizontal pad, known world height, near-level flight and near-zero rover yaw rate.
++ * External observations choose the surface; they are not commander setpoints. */
++#include "m3_fusion.h"
++#include "mm_flow.h"
++#include <math.h>
++#include <string.h>
++
++typedef struct { bool usable, outside, tofInside, flowInside; float h, c; } Geometry;
++static float worldVelocity(const kalmanCoreData_t *c,int axis) {
++  float v=0; for(int j=0;j<3;j++) v+=c->R[axis][j]*c->S[KC_STATE_PX+j]; return v;
++}
++static bool sensorTime(uint32_t now,uint32_t stamp) {
++  return (int32_t)(now-stamp)>=0 && now-stamp<=100;
++}
++static Geometry geometry(const m3State_t *s,const kalmanCoreData_t *c,uint32_t now) {
++  Geometry g={0};
++  if(!m3InputsFresh(s,now) || s->pad.sigma>.03f || s->pad.tilt>.0873f ||
++     !isfinite(c->R[2][2]) || c->R[2][2]<.9848f || c->R[2][2]>1) return g;
++  float tilt=acosf(c->R[2][2]);
++  g.c=cosf(fmaxf(0,tilt-DEG_TO_RAD*7.5f)); /* same ToF cone approximation as v2 */
++  float offsetZ=s->sensorZ*c->R[2][2];
++  g.h=-s->pad.rel[2]+offsetZ;
++  if(g.h<.015f || g.h>2.0f) return g;
++  float predHeight=c->S[KC_STATE_Z]+offsetZ-s->height;
++  float sigma=sqrtf(fmaxf(0,c->P[KC_STATE_Z][KC_STATE_Z])+s->pad.sigma*s->pad.sigma+s->sigmaHeight*s->sigmaHeight);
++  if(!isfinite(predHeight)||fabsf(predHeight-g.h)>fmaxf(.08f,4*sigma)) return g;
++  float age=fmaxf(0,(int32_t)(now-s->pad.stamp))*.001f + s->pad.uncertainty*.001f;
++  float vx=worldVelocity(c,0)-s->motion.vel[0],vy=worldVelocity(c,1)-s->motion.vel[1];
++  float margin=s->margin+3*s->pad.sigma+(sqrtf(vx*vx+vy*vy)+3*s->motion.sigma)*age;
++  /* Intersect downward optical axis with the pad plane, then rotate into pad axes. */
++  float x=c->R[0][2]*s->sensorZ-c->R[0][2]*g.h/c->R[2][2]-s->pad.rel[0];
++  float y=c->R[1][2]*s->sensorZ-c->R[1][2]*g.h/c->R[2][2]-s->pad.rel[1];
++  float co=cosf(s->pad.yaw),si=sinf(s->pad.yaw);
++  float px=fabsf(co*x+si*y),py=fabsf(-si*x+co*y);
++  /* Conservative circular footprints; include reported pad tilt and flight tilt. */
++  float tofRadius=g.h*(tanf(DEG_TO_RAD*13.5f+tilt+s->pad.tilt)-tanf(tilt));
++  float flowRadius=g.h*(tanf(DEG_TO_RAD*21.0f+tilt+s->pad.tilt)-tanf(tilt));
++  g.tofInside=px+tofRadius+margin<s->length*.5f && py+tofRadius+margin<s->width*.5f;
++  g.flowInside=px+flowRadius+margin<s->length*.5f && py+flowRadius+margin<s->width*.5f;
++  g.outside=px>s->length*.5f+flowRadius+margin || py>s->width*.5f+flowRadius+margin;
++  g.usable=true; return g;
++}
++static void velocityRow(kalmanCoreData_t *c,int axis,float value,float noise) {
++  float h[KC_STATE_DIM]={0}; for(int j=0;j<3;j++) h[KC_STATE_PX+j]=c->R[axis][j];
++  arm_matrix_instance_f32 H={1,KC_STATE_DIM,h};
++  kalmanCoreScalarUpdate(c,&H,value-worldVelocity(c,axis),noise);
++}
++void m3FusionTick(m3State_t *s,kalmanCoreData_t *c,uint32_t now) {
++  m3Tick(s,now);
++  if(s->resetLocked || !s->active) return;
++  Geometry g=geometry(s,c,now);
++  if(g.usable && !g.outside) { s->risk=true; s->surface=(s->tofUsed && now-s->lastTofMs<=100 && s->padCount>=3)?M3_PAD_SURFACE:M3_TRANSITION; }
++  if(!s->visionPending || !g.usable || g.outside) return;
++  s->visionPending=false;
++  /* Prefer flow when fully on-pad and recently accepted, never fuse both sources
++   * concurrently. Non-overlapping camera pairs avoid adjacent finite-difference reuse. */
++  if(g.flowInside && s->flowUsed && now-s->lastFlowMs<=100) return;
++  uint32_t dtMs=s->pad.stamp-s->previousPad.stamp;
++  if(!s->previousPad.valid || dtMs<30 || dtMs>120 ||
++     (s->visionUsed && (int32_t)(s->previousPad.stamp-s->lastVisionEnd)<=0)) return;
++  float dt=dtMs*.001f, velocity[2];
++  float noise=sqrtf((s->pad.sigma*s->pad.sigma+s->previousPad.sigma*s->previousPad.sigma)/(dt*dt)+
++                   s->motion.sigma*s->motion.sigma)+.05f;
++  for(int axis=0;axis<2;axis++) {
++    velocity[axis]=s->motion.vel[axis]-(s->pad.rel[axis]-s->previousPad.rel[axis])/dt;
++    float variance=noise*noise;
++    for(int j=0;j<3;j++) for(int k=0;k<3;k++)
++      variance+=c->R[axis][j]*c->P[KC_STATE_PX+j][KC_STATE_PX+k]*c->R[axis][k];
++    if(!isfinite(velocity[axis]) || fabsf(velocity[axis])>2.5f ||
++       fabsf(velocity[axis]-worldVelocity(c,axis))>4*sqrtf(fmaxf(0,variance))) return;
++  }
++  velocityRow(c,0,velocity[0],noise); velocityRow(c,1,velocity[1],noise);
++  s->visionUsed=true; s->lastVisionMs=now; s->lastVisionEnd=s->pad.stamp;
++}
++int m3UpdateTof(m3State_t *s,kalmanCoreData_t *c,const tofMeasurement_t *t,tofGuard_t *guard,uint32_t now) {
++  if(!s->active && !s->risk) return M3_BYPASS;
++  if(s->resetLocked) return M3_BLOCK;
++  bool valid=sensorTime(now,t->timestamp) && (!s->tofSeen||(int32_t)(t->timestamp-s->lastTofStamp)>0) &&
++    isfinite(t->distance)&&t->distance>0&&t->distance<5&&isfinite(t->stdDev)&&t->stdDev>0;
++  if(!valid) { s->padCount=s->groundCount=0; return M3_BLOCK; }
++  if(s->tofSeen && t->timestamp-s->lastTofStamp>100) s->padCount=s->groundCount=0;
++  s->lastTofStamp=t->timestamp; s->tofSeen=true;
++  Geometry g=geometry(s,c,now);
++  if(g.usable && !g.outside) s->risk=true;
++  if(!s->risk && g.usable && g.outside) { s->surface=M3_WAIT; return M3_BYPASS; }
++  /* Missing observations must not allow a previously exposed pad to become the floor. */
++  float rzz=c->R[2][2];
++  if(!isfinite(rzz)||rzz<.9848f||rzz>1) { s->padCount=s->groundCount=0; return M3_BLOCK; }
++  float projection=cosf(fmaxf(0,acosf(rzz)-DEG_TO_RAD*7.5f));
++  float ground=(c->S[KC_STATE_Z]+s->sensorZ*rzz)/projection;
++  bool floor=fabsf(t->distance-ground)<.04f && c->P[KC_STATE_Z][KC_STATE_Z]<.0025f;
++  if(s->risk && (!g.usable || g.outside) && floor) {
++    if(++s->groundCount>=5) {
++      s->risk=false; s->padCount=0; s->tofUsed=false; s->flowUsed=false;
++      s->surface=s->active?M3_WAIT:M3_BASE;
++      tofGuardReset(guard,now); return M3_BYPASS;
++    }
++  } else s->groundCount=0;
++  if(!s->risk && !g.usable) {
++    if(ground-t->distance>.08f) s->risk=true;
++    else return M3_BYPASS;
++  }
++  if(!s->active || !g.usable || !g.tofInside) {
++    s->padCount=0; s->surface=s->active?M3_TRANSITION:M3_EXIT; return M3_BLOCK;
++  }
++  float predicted=(c->S[KC_STATE_Z]+s->sensorZ*rzz-s->height)/g.c;
++  float noise=sqrtf(t->stdDev*t->stdDev+s->sigmaHeight*s->sigmaHeight/(g.c*g.c));
++  float sigma=sqrtf(fmaxf(0,c->P[KC_STATE_Z][KC_STATE_Z])/(g.c*g.c)+noise*noise);
++  float residual=t->distance-predicted;
++  if(fabsf(residual)>fminf(.08f,fmaxf(.04f,4*sigma)) || fabsf(t->distance*g.c-g.h)>.05f+3*s->pad.sigma) {
++    s->padCount=0; s->surface=M3_TRANSITION; return M3_BLOCK;
++  }
++  if(s->padCount<3) s->padCount++;
++  if(s->padCount<3) return M3_BLOCK;
++  float h[KC_STATE_DIM]={0};h[KC_STATE_Z]=1/g.c;
++  arm_matrix_instance_f32 H={1,KC_STATE_DIM,h};
++  kalmanCoreScalarUpdate(c,&H,residual,noise);
++  s->surface=M3_PAD_SURFACE;s->tofUsed=true;s->lastTofMs=now;s->tofCount++;
++  return M3_USED;
++}
++int m3UpdateFlow(m3State_t *s,kalmanCoreData_t *c,const flowMeasurement_t *flow,const Axis3f *gyro,uint32_t now) {
++  if(!s->active && !s->risk) return M3_BYPASS;
++  if(s->resetLocked) return M3_BLOCK;
++  Geometry g=geometry(s,c,now);
++  if(g.usable && !g.outside) s->risk=true;
++  if(s->active && !g.usable) return M3_BLOCK;
++  if(!s->risk) return M3_BYPASS;
++  if(!s->active || !g.usable || !g.flowInside || !s->tofUsed || now-s->lastTofMs>100 ||
++     s->padCount<3 || g.h<.12f || !flow->m3Valid || !sensorTime(now,flow->timestamp) ||
++     (s->flowSeen&&(int32_t)(flow->timestamp-s->lastFlowStamp)<=0) ||
++     !isfinite(flow->dt)||flow->dt<.002f||flow->dt>.05f ||
++     !isfinite(flow->dpixelx)||!isfinite(flow->dpixely)||
++     !isfinite(flow->stdDevX)||flow->stdDevX<=0||!isfinite(flow->stdDevY)||flow->stdDevY<=0||
++     !isfinite(gyro->x)||!isfinite(gyro->y)||!isfinite(gyro->z)) return M3_BLOCK;
++  /* Do not alternate vision and flow updates at the same observation time. */
++  if(s->visionUsed && now-s->lastVisionMs<50) return M3_BLOCK;
++  float height=c->S[KC_STATE_Z]+s->sensorZ*c->R[2][2]-s->height;
++  if(height<.12f) return M3_BLOCK;
++  float bodyVelocity[3]={0};
++  for(int j=0;j<3;j++) for(int i=0;i<3;i++) bodyVelocity[j]+=c->R[i][j]*s->motion.vel[i];
++  if (!kalmanCoreUpdateWithFlowSurface(c,flow,gyro,height,bodyVelocity,s->motion.sigma,s->sigmaHeight)) return M3_BLOCK;
++  s->flowSeen=true;s->lastFlowStamp=flow->timestamp;s->flowUsed=true;s->lastFlowMs=now;s->flowCount++;
++  return M3_USED;
++}
+diff --git a/src/modules/src/kalman_core/mm_flow.c b/src/modules/src/kalman_core/mm_flow.c
+index c401908e..65e7c73a 100644
+--- a/src/modules/src/kalman_core/mm_flow.c
++++ b/src/modules/src/kalman_core/mm_flow.c
+@@ -152,3 +152,81 @@ PARAM_GROUP_START(flowdeck)
+    */
+   PARAM_ADD_CORE(PARAM_FLOAT | PARAM_PERSISTENT, flowdeckPos_z, &flowdeckPos.z)
+ PARAM_GROUP_STOP(flowdeck)
++
++static bool m3FlowInnovation(const kalmanCoreData_t *c,const float *h,float error,float noise) {
++  float variance=noise*noise;
++  for(int i=0;i<KC_STATE_DIM;i++) for(int j=0;j<KC_STATE_DIM;j++) variance+=h[i]*c->P[i][j]*h[j];
++  return isfinite(variance) && variance>0 && isfinite(error) && error*error<=16*variance;
++}
++
++/* M3 only: moving horizontal surface model. Original world-floor function above is unchanged. */
++bool kalmanCoreUpdateWithFlowSurface(kalmanCoreData_t* this, const flowMeasurement_t *flow, const Axis3f *gyro,
++                                    float height, const float surfaceVelocity[3], float velocityStd, float heightStd)
++{
++  // Inclusion of flow measurements in the EKF done by two scalar updates
++
++  // ~~~ Camera constants ~~~
++  // The angle of aperture is guessed from the raw data register and thankfully look to be symmetric
++  float Npix = 35.0;         // [pixels] (same in x and y)
++  float thetapix = 0.71674f; // [rad] 2*sin(42/2); 42 degrees is the angle of aperture, here we computed the corresponding ground length
++
++  //~~~ Extract states ~~~
++  // Body rates
++  float omegax_b = gyro->x * DEG_TO_RAD;
++  float omegay_b = gyro->y * DEG_TO_RAD;
++  float omegaz_b = gyro->z * DEG_TO_RAD;
++
++  // Velocities in body frame
++  float dx_b = this->S[KC_STATE_PX] - surfaceVelocity[0];
++  float dy_b = this->S[KC_STATE_PY] - surfaceVelocity[1];
++
++  // Actual camera-to-pad height, not world Z. Caller gates near-ground samples.
++  float z_g = height;
++  float pixelGain = flow->dt * Npix / thetapix;
++  float commonNoise = pixelGain * this->R[2][2] * velocityStd / z_g;
++  float nxHeight = pixelGain * this->R[2][2] * dx_b * heightStd / (z_g*z_g);
++  float nyHeight = pixelGain * this->R[2][2] * dy_b * heightStd / (z_g*z_g);
++  float noiseX = sqrtf(powf(flow->stdDevX*FLOW_RESOLUTION,2)+commonNoise*commonNoise+nxHeight*nxHeight);
++  float noiseY = sqrtf(powf(flow->stdDevY*FLOW_RESOLUTION,2)+commonNoise*commonNoise+nyHeight*nyHeight);
++
++  // Lever-arm induced translational velocity at camera
++  // omega x r
++  float v_cam_bx_add =  omegay_b * flowdeckPos.z - omegaz_b * flowdeckPos.y;
++  float v_cam_by_add =  omegaz_b * flowdeckPos.x - omegax_b * flowdeckPos.z;
++
++  // Effective camera point velocities in body frame
++  float v_cam_bx = dx_b + v_cam_bx_add;
++  float v_cam_by = dy_b + v_cam_by_add;
++
++  // X velocity prediction and update
++  // predicts the number of accumulated pixels in the x-direction
++  float hx[KC_STATE_DIM] = {0};
++  arm_matrix_instance_f32 Hx = {1, KC_STATE_DIM, hx};
++  predictedNX = (flow->dt * Npix / thetapix) * ((v_cam_bx * this->R[2][2] / z_g) - omegay_b);
++  measuredNX = flow->dpixelx*FLOW_RESOLUTION;
++
++  // derive measurement equation with respect to dx (and z?)
++  hx[KC_STATE_Z]  = (Npix * flow->dt / thetapix) * ((this->R[2][2] * v_cam_bx) / (-z_g * z_g));
++  hx[KC_STATE_PX] = (Npix * flow->dt / thetapix) * (this->R[2][2] / z_g);
++
++  // Both axes are gated before either scalar update.
++
++  // Y velocity prediction and update
++  float hy[KC_STATE_DIM] = {0};
++  arm_matrix_instance_f32 Hy = {1, KC_STATE_DIM, hy};
++  predictedNY = (flow->dt * Npix / thetapix ) * ((v_cam_by * this->R[2][2] / z_g) + omegax_b);
++  measuredNY = flow->dpixely*FLOW_RESOLUTION;
++
++  // derive measurement equation with respect to dy (and z?)
++  hy[KC_STATE_Z]  = (Npix * flow->dt / thetapix) * ((this->R[2][2] * v_cam_by) / (-z_g * z_g));
++  hy[KC_STATE_PY] = (Npix * flow->dt / thetapix) * (this->R[2][2] / z_g);
++
++  if (!m3FlowInnovation(this,hx,measuredNX-predictedNX,noiseX) ||
++      !m3FlowInnovation(this,hy,measuredNY-predictedNY,noiseY)) return false;
++  float before=0,after=0;
++  for(int i=0;i<KC_STATE_DIM;i++) before+=hy[i]*this->S[i];
++  kalmanCoreScalarUpdate(this, &Hx, measuredNX-predictedNX, noiseX);
++  for(int i=0;i<KC_STATE_DIM;i++) after+=hy[i]*this->S[i];
++  kalmanCoreScalarUpdate(this, &Hy, measuredNY-predictedNY-(after-before), noiseY);
++  return true;
++}
+diff --git a/src/modules/src/kalman_core/mm_tof.c b/src/modules/src/kalman_core/mm_tof.c
+index b7499475..7e597c24 100644
+--- a/src/modules/src/kalman_core/mm_tof.c
++++ b/src/modules/src/kalman_core/mm_tof.c
+@@ -59,3 +59,28 @@ void kalmanCoreUpdateWithTof(kalmanCoreData_t* this, tofMeasurement_t *tof)
+     kalmanCoreScalarUpdate(this, &H, measuredDistance-predictedDistance, tof->stdDev);
+   }
+ }
++
++/* Firmware-only guarded entry point. Keep the original model available to bindings
++ * and regression tests; accepted updates use exactly the original measurement math. */
++bool kalmanCoreUpdateWithTofGuarded(kalmanCoreData_t *this, tofMeasurement_t *tof,
++                                  tofGuard_t *guard, uint32_t nowMs, bool flying) {
++  float rzz = this->R[2][2];
++  bool valid = isfinite(rzz) && rzz > 0.1f && rzz <= 1.0f &&
++               isfinite(tof->stdDev) && tof->stdDev > 0.0f;
++  float projection = valid ? cosf(fmaxf(0.0f, fabsf(acosf(rzz)) - DEG_TO_RAD * 7.5f)) : 1.0f;
++  float predicted = this->S[KC_STATE_Z] / projection;
++  float variance = this->P[KC_STATE_Z][KC_STATE_Z] / (projection * projection) +
++                   tof->stdDev * tof->stdDev;
++  float vz = this->R[2][0] * this->S[KC_STATE_PX] +
++             this->R[2][1] * this->S[KC_STATE_PY] +
++             this->R[2][2] * this->S[KC_STATE_PZ];
++  float noiseScale;
++  if (!tofGuardAccept(guard, nowMs, tof->timestamp, flying, valid,
++                      tof->distance, predicted, projection, sqrtf(variance), vz, &noiseScale)) {
++    return false;
++  }
++  tofMeasurement_t accepted = *tof;
++  accepted.stdDev *= noiseScale;
++  kalmanCoreUpdateWithTof(this, &accepted);
++  return true;
++}
+diff --git a/src/modules/src/kalman_core/tof_guard.c b/src/modules/src/kalman_core/tof_guard.c
+new file mode 100644
+index 00000000..9c25f86f
+--- /dev/null
++++ b/src/modules/src/kalman_core/tof_guard.c
+@@ -0,0 +1,102 @@
++#include "tof_guard.h"
++#include <math.h>
++#include <string.h>
++
++#define MAX_AGE_MS 100u
++#define MAX_GAP_MS 100u
++#define QUALIFY_MS 200u
++#define GROUND_RESET_MS 300u
++#define HOLD_LIMIT_MS 300u
++#define ARM_HEIGHT_M 0.15f
++#define JUMP_MARGIN_M 0.03f
++#define JUMP_SPEED_MPS 2.0f
++#define MIN_RESIDUAL_M 0.06f
++#define RETURN_BAND_M 0.05f
++
++void tofGuardReset(tofGuard_t *g, uint32_t nowMs) {
++  memset(g, 0, sizeof(*g));
++  g->resetMs = nowMs;
++}
++
++void tofGuardTick(tofGuard_t *g, uint32_t nowMs, bool flying) {
++  if (flying) {
++    g->groundPending = false;
++  } else {
++    if (!g->groundPending) { g->groundPending = true; g->groundMs = nowMs; }
++    if (g->mode != TOF_GUARD_STARTUP && nowMs - g->groundMs >= GROUND_RESET_MS) {
++      tofGuardReset(g, nowMs);
++      g->groundPending = true;
++      g->groundMs = nowMs;
++    }
++  }
++  if (g->mode == TOF_GUARD_HOLD && nowMs - g->holdMs >= HOLD_LIMIT_MS) {
++    g->mode = TOF_GUARD_UNRESOLVED;
++  }
++}
++
++bool tofGuardAccept(tofGuard_t *g, uint32_t nowMs, uint32_t sampleMs,
++                    bool flying, bool valid, float distance, float prediction,
++                    float projection, float sigma, float worldVz, float *noiseScale) {
++  *noiseScale = 1.0f;
++  tofGuardTick(g, nowMs, flying);
++  /* Signed differences reject pre-reset, future and reordered samples, including wrap. */
++  if (!valid || !isfinite(distance) || distance <= 0.0f || distance >= 5.0f ||
++      !isfinite(prediction) || !isfinite(projection) || projection <= 0.0f ||
++      !isfinite(sigma) || sigma <= 0.0f || !isfinite(worldVz) ||
++      (int32_t)(sampleMs - g->resetMs) < 0 ||
++      (int32_t)(nowMs - sampleMs) < 0 || nowMs - sampleMs > MAX_AGE_MS ||
++      (g->seen && (int32_t)(sampleMs - g->previousMs) <= 0)) {
++    g->qualifying = false;
++    g->recoveryCount = 0;
++    return false;
++  }
++  uint32_t dtMs = sampleMs - g->previousMs;
++  bool continuous = g->seen && dtMs <= MAX_GAP_MS;
++  if (!continuous) { g->qualifying = false; g->recoveryCount = 0; }
++  float error = distance - prediction;
++  float jumpLimit = JUMP_MARGIN_M + JUMP_SPEED_MPS * (dtMs * 0.001f);
++  bool jump = continuous && g->previousDistance - distance > jumpLimit &&
++    (g->previousDistance - distance) - (g->previousPrediction - prediction) > jumpLimit;
++  g->seen = true;
++  g->previousMs = sampleMs;
++  g->previousDistance = distance;
++  g->previousPrediction = prediction;
++
++  if (g->mode == TOF_GUARD_STARTUP) {
++    /* No blanket near-ground exclusion. Valid ground samples still update the EKF. */
++    if (flying && distance * projection >= ARM_HEIGHT_M &&
++        prediction * projection >= ARM_HEIGHT_M && fabsf(error) <= RETURN_BAND_M &&
++        fabsf(error) <= 4.0f * sigma) {
++      if (!g->qualifying) { g->qualifying = true; g->qualifyMs = sampleMs; }
++      if (sampleMs - g->qualifyMs >= QUALIFY_MS) { g->mode = TOF_GUARD_NORMAL; }
++    } else { g->qualifying = false; }
++  } else if (g->mode == TOF_GUARD_NORMAL && (jump || !continuous) &&
++             -error > fmaxf(MIN_RESIDUAL_M, 4.0f * sigma)) {
++    g->mode = TOF_GUARD_HOLD;
++    g->holdMs = nowMs;
++    g->recoveryCount = 0;
++    return false;
++  }
++
++  if (g->mode == TOF_GUARD_HOLD || g->mode == TOF_GUARD_UNRESOLVED) {
++    /* A stable obstacle is not a floor. Do not overwrite the last accepted anchor.
++     * Extrapolation is capped; timeout NEVER forces acceptance of an obstacle. */
++    float age = fminf((sampleMs - g->anchorMs) * 0.001f, HOLD_LIMIT_MS * 0.001f);
++    float anchorDistance = (g->anchorZ + g->anchorVz * age) / projection;
++    bool floor = fabsf(error) <= RETURN_BAND_M && fabsf(error) <= 4.0f * sigma &&
++                 fabsf(distance - anchorDistance) <= RETURN_BAND_M;
++    if (!floor) { g->recoveryCount = 0; return false; }
++    if (++g->recoveryCount < 3) { return false; }
++    g->mode = TOF_GUARD_NORMAL;
++    g->recoveryCount = 0;
++    g->softenRemaining = 5;
++  }
++  if (g->softenRemaining) {
++    *noiseScale = 1.0f + 0.4f * g->softenRemaining;
++    g->softenRemaining--;
++  }
++  g->anchorZ = distance * projection;
++  g->anchorVz = worldVz;
++  g->anchorMs = sampleMs;
++  return true;
++}
+diff --git a/src/modules/src/m3_bridge.c b/src/modules/src/m3_bridge.c
+new file mode 100644
+index 00000000..b8024dc0
+--- /dev/null
++++ b/src/modules/src/m3_bridge.c
+@@ -0,0 +1,61 @@
++#include "m3_bridge.h"
++#include "FreeRTOS.h"
++#include "task.h"
++#include "queue.h"
++#include <string.h>
++
++typedef struct { uint8_t size,data[30]; uint32_t receivedMs; } Rx;
++static StaticQueue_t queueBuffer;
++static uint8_t queueStorage[8*sizeof(Rx)];
++static QueueHandle_t queue;
++static volatile uint32_t overflow;
++static uint32_t lastOverflow,lastReply,lastPeriodic;
++static bool replySeen;
++static m3State_t state;
++void m3BridgeInit(void) {
++  queue=xQueueCreateStatic(8,sizeof(Rx),queueStorage,&queueBuffer);
++}
++bool m3BridgeIncoming(const CRTPPacket *p) {
++  if(p->size==0 || p->data[0]!=M3_MAGIC) return false;
++  if(!queue) return true;
++  Rx r={.size=p->size,.receivedMs=T2M(xTaskGetTickCount())};
++  if(p->size>30) { overflow++; return true; }
++  memcpy(r.data,p->data,p->size);
++  if(xQueueSend(queue,&r,0)!=pdTRUE) overflow++;
++  return true;
++}
++static uint16_t u16(const uint8_t *p) { return p[0]|((uint16_t)p[1]<<8); }
++static uint32_t u32(const uint8_t *p) { return u16(p)|((uint32_t)u16(p+2)<<16); }
++static void reply(uint32_t now,uint32_t sid,uint16_t seq,uint8_t reason) {
++  if(replySeen && now-lastReply<10) return; /* bound downlink work, caller can retry */
++  CRTPPacket p={.port=CRTP_PORT_PLATFORM,.channel=2,.size=30};
++  m3Status(&state,now,sid,seq,reason,p.data);
++  crtpSendPacket(&p); /* nonblocking: never wait behind logging/commander traffic */
++  lastReply=now;replySeen=true;
++}
++m3State_t *m3BridgePoll(uint32_t now) {
++  if(!queue) return &state;
++  Rx r;
++  if(overflow!=lastOverflow) {
++    lastOverflow=overflow;
++    for(int i=0;i<8 && xQueueReceive(queue,&r,0)==pdTRUE;i++) {} /* discard an incomplete observation stream */
++    m3Abort(&state,M3_OVERFLOW);
++  }
++  m3Tick(&state,now);
++  for(int i=0;i<4 && xQueueReceive(queue,&r,0)==pdTRUE;i++) {
++    uint8_t reason;
++    if(now-r.receivedMs>100) { state.rejected++;reason=M3_OLD; }
++    else reason=m3Receive(&state,r.data,r.size,now);
++    if(r.size>=14 && r.data[1]==M3_VERSION &&
++       (r.data[2]==M3_SYNC||r.data[2]==M3_START||r.data[2]==M3_END||r.data[2]==M3_QUERY))
++      reply(now,u32(r.data+4),u16(r.data+8),reason);
++  }
++  if((state.active||state.risk) && now-lastPeriodic>=100) {
++    reply(now,state.session,65535,state.reason);lastPeriodic=now;
++  }
++  return &state;
++}
++void m3BridgeReset(uint32_t now) {
++  m3Reset(&state,now);
++  /* Queue is deliberately not mutated from another task. Pre-reset stamps rejected. */
++}
+diff --git a/src/modules/src/m3_protocol.c b/src/modules/src/m3_protocol.c
+new file mode 100644
+index 00000000..1b36d202
+--- /dev/null
++++ b/src/modules/src/m3_protocol.c
+@@ -0,0 +1,140 @@
++#include "m3.h"
++#include <string.h>
++#include <math.h>
++#include <stdlib.h>
++static uint16_t u16(const uint8_t *p) { return p[0] | ((uint16_t)p[1]<<8); }
++static int16_t i16(const uint8_t *p) { return (int16_t)u16(p); }
++static uint32_t u32(const uint8_t *p) { return u16(p) | ((uint32_t)u16(p+2)<<16); }
++static float f32(const uint8_t *p) { uint32_t v=u32(p); float f; memcpy(&f,&v,4); return f; }
++static void w16(uint8_t *p,uint16_t v) { p[0]=v; p[1]=v>>8; }
++static void w32(uint8_t *p,uint32_t v) { w16(p,v); w16(p+2,v>>16); }
++static bool newer(uint16_t n,uint16_t o) { return (int16_t)(n-o)>0; }
++static uint8_t reject(m3State_t *s,uint8_t why) { s->rejected++; s->reason=why; return why; }
++void m3Init(m3State_t *s,uint32_t now) { memset(s,0,sizeof(*s)); s->resetMs=now; }
++void m3Abort(m3State_t *s,uint8_t reason) {
++  s->active=false; s->retired=s->session; s->pad.valid=false; s->motion.valid=false;
++  s->padCount=s->groundCount=0; s->visionPending=false;
++  s->surface=s->resetLocked?M3_LOCKED:(s->risk?M3_EXIT:M3_BASE); s->reason=reason;
++}
++void m3Reset(m3State_t *s,uint32_t now) {
++  bool risk=s->risk; uint32_t old=s->session;
++  m3Init(s,now); s->retired=old; s->risk=risk; s->resetLocked=risk;
++  s->surface=risk?M3_LOCKED:M3_BASE; s->reason=M3_RESET;
++}
++bool m3Fresh(uint32_t now,uint32_t stamp,uint16_t uncertainty) {
++  int32_t age=(int32_t)(now-stamp);
++  return uncertainty<=25 && age>=-(int32_t)uncertainty &&
++         age+(int32_t)uncertainty <= (int32_t)M3_FRESH_MS;
++}
++bool m3InputsFresh(const m3State_t *s,uint32_t now) {
++  int32_t skew=(int32_t)(s->pad.stamp-s->motion.stamp);
++  return s->active && s->pad.valid && s->motion.valid &&
++    m3Fresh(now,s->pad.stamp,s->pad.uncertainty) &&
++    m3Fresh(now,s->motion.stamp,s->motion.uncertainty) &&
++    skew>=-(int32_t)M3_PAIR_MS && skew<=(int32_t)M3_PAIR_MS;
++}
++void m3Tick(m3State_t *s,uint32_t now) {
++  if(s->active && now-s->leaseMs>M3_LEASE_MS) m3Abort(s,M3_EXPIRED);
++  if(!m3InputsFresh(s,now)) {
++    s->padCount=0; s->visionPending=false;
++    if(s->active) s->surface=s->risk?M3_TRANSITION:M3_WAIT;
++  }
++}
++uint8_t m3Receive(m3State_t *s,const uint8_t *p,size_t n,uint32_t now) {
++  m3Tick(s,now);
++  if(n<M3_HEADER || p[0]!=M3_MAGIC || p[1]!=M3_VERSION) return reject(s,M3_BAD_PACKET);
++  uint8_t type=p[2],flags=p[3]; uint32_t session=u32(p+4),stamp=u32(p+10);
++  uint16_t seq=u16(p+8); const uint8_t *d=p+M3_HEADER;
++  size_t wanted=(type==M3_START||type==M3_PAD||type==M3_MOTION)?30:14;
++  if(n!=wanted || type<M3_SYNC || type>M3_QUERY || !session) return reject(s,M3_BAD_PACKET);
++  if(type==M3_SYNC) {
++    if(flags || (s->session!=session && (s->active||s->risk))) return reject(s,M3_BUSY);
++    if(session==s->retired || s->resetLocked) return reject(s,M3_BAD_SESSION);
++    if(!s->active) { s->challenge=session; s->challengeMs=now; }
++    return M3_OK;
++  }
++  if(type==M3_QUERY) return flags?reject(s,M3_BAD_PACKET):M3_OK;
++  if(!m3Fresh(now,stamp,25) || (int32_t)(stamp-s->resetMs)<0) return reject(s,M3_OLD);
++  if(type==M3_START) {
++    if(s->active && session==s->session && seq==s->controlSeq) {
++      if(stamp!=s->startMs || flags!=(uint8_t)s->stationary || memcmp(d,s->startPayload,16))
++        return reject(s,M3_BAD_PACKET);
++      return M3_OK; /* exact idempotent retry, no lease renewal */
++    }
++    if(s->active||s->risk||s->resetLocked) return reject(s,M3_BUSY);
++    if(session!=s->challenge || session==s->retired || now-s->challengeMs>1000) return reject(s,M3_BAD_SESSION);
++    float height=f32(d),width=u16(d+4)*.001f,length=u16(d+6)*.001f;
++    float sigma=u16(d+8)*.001f,sensorZ=i16(d+12)*.001f,margin=u16(d+14)*.001f;
++    if(flags>1 || !isfinite(height) || height<.05f || height>1.0f || width<.15f || width>1.0f ||
++       length<.15f || length>1.0f || sigma<.005f || sigma>.05f || fabsf(sensorZ)>.05f ||
++       margin<.02f || margin>.08f || !u16(d+10)) return reject(s,M3_BAD_VALUE);
++    uint32_t retired=s->retired,reset=s->resetMs; m3Init(s,reset); s->retired=retired;
++    s->session=session; s->controlSeq=seq; s->startMs=stamp; s->leaseMs=now;
++    s->height=height; s->width=width; s->length=length; s->sigmaHeight=sigma;
++    s->target=u16(d+10); s->sensorZ=sensorZ; s->margin=margin;
++    memcpy(s->startPayload,d,16); s->active=true; s->stationary=flags==1; s->surface=M3_WAIT; return M3_OK;
++  }
++  if(session!=s->session) return reject(s,M3_BAD_SESSION);
++  if(type==M3_END) {
++    if(flags) return reject(s,M3_BAD_PACKET);
++    if(!s->active && seq==s->controlSeq) return M3_OK;
++    if(!newer(seq,s->controlSeq)) return reject(s,M3_OLD);
++    s->controlSeq=seq; m3Abort(s,M3_OK); return M3_OK;
++  }
++  if(!s->active || (int32_t)(stamp-s->startMs)<0) return reject(s,M3_BAD_SESSION);
++  if(flags>1) return reject(s,M3_BAD_PACKET);
++  if(type==M3_PAD) {
++    if(s->pendingPadSeen && (!newer(seq,s->pendingPad.seq) || (int32_t)(stamp-s->pendingPad.stamp)<=0)) return reject(s,M3_OLD);
++    m3Pad_t next={.stamp=stamp,.seq=seq,.sigma=u16(d+6)*.001f,
++      .yaw=i16(d+8)*.001f,.tilt=u16(d+10)*.001f,.uncertainty=u16(d+14),.valid=flags==1};
++    for(int i=0;i<3;i++) next.rel[i]=i16(d+2*i)*.001f;
++    if(u16(d+12)!=s->target || next.sigma<.001f || next.sigma>.1f || fabsf(next.yaw)>3.142f ||
++       next.tilt>1.571f || next.uncertainty>25 || !m3Fresh(now,stamp,next.uncertainty) ||
++       fabsf(next.rel[0])>5 || fabsf(next.rel[1])>5 || fabsf(next.rel[2])>3) {
++      s->pad.valid=false; s->pendingPad.valid=false; s->visionPending=false; return reject(s,M3_BAD_VALUE);
++    }
++    s->pendingPad=next; s->pendingPadSeen=true;
++    if(!next.valid) { s->pad.valid=false; s->visionPending=false; }
++  } else {
++    if(s->pendingMotionSeen && (!newer(seq,s->pendingMotion.seq)||(int32_t)(stamp-s->pendingMotion.stamp)<=0)) return reject(s,M3_OLD);
++    m3Motion_t next={.stamp=stamp,.seq=seq,.sigma=u16(d+8)*.001f,
++       .yawRate=i16(d+6)*.001f,.uncertainty=u16(d+12),.valid=flags==1};
++    for(int i=0;i<3;i++) next.vel[i]=i16(d+2*i)*.001f;
++    if(u16(d+10)!=s->target || u16(d+14) || next.sigma<.005f || next.sigma>.5f ||
++       next.uncertainty>25 || !m3Fresh(now,stamp,next.uncertainty) ||
++       abs(i16(d))>2000 || abs(i16(d+2))>2000 || abs(i16(d+4))>30 ||
++       abs(i16(d+6))>10 || (s->stationary &&
++       (abs(i16(d))>10 || abs(i16(d+2))>10 || abs(i16(d+4))>10))) {
++      s->motion.valid=false; s->pendingMotion.valid=false; return reject(s,M3_UNSUPPORTED);
++    }
++    s->pendingMotion=next; s->pendingMotionSeen=true;
++    if(!next.valid) s->motion.valid=false;
++  }
++  /* Commit a coherent NEW pair atomically. A partially received update never
++   * mixes new vision with old rover motion or resets a healthy surface latch. */
++  int32_t skew=(int32_t)(s->pendingPad.stamp-s->pendingMotion.stamp);
++  if(s->pendingPadSeen && s->pendingMotionSeen &&
++     (!s->padSeen || newer(s->pendingPad.seq,s->pad.seq)) &&
++     (!s->motionSeen || newer(s->pendingMotion.seq,s->motion.seq)) &&
++     s->pendingPad.valid && s->pendingMotion.valid &&
++     m3Fresh(now,s->pendingPad.stamp,s->pendingPad.uncertainty) &&
++     m3Fresh(now,s->pendingMotion.stamp,s->pendingMotion.uncertainty) &&
++     skew>=-(int32_t)M3_PAIR_MS && skew<=(int32_t)M3_PAIR_MS) {
++    s->previousPad=s->pad;
++    s->visionPending=s->padSeen && s->pad.valid;
++    s->pad=s->pendingPad;s->motion=s->pendingMotion;
++    s->padSeen=s->motionSeen=true;s->leaseMs=now;
++  }
++  s->reason=M3_OK; return M3_OK;
++}
++void m3Status(const m3State_t *s,uint32_t now,uint32_t sid,uint16_t seq,uint8_t why,uint8_t out[30]) {
++  memset(out,0,30); out[0]=M3_MAGIC; out[1]=M3_VERSION; out[2]=M3_STATUS; out[3]=why;
++  w32(out+4,sid); w16(out+8,seq); w32(out+10,now); out[14]=s->surface;
++  out[15]=(s->active?1:0)|(s->risk?2:0)|(m3InputsFresh(s,now)?4:0)|
++    ((s->tofUsed && now-s->lastTofMs<=100)?8:0)|((s->flowUsed && now-s->lastFlowMs<=100)?16:0)|
++    ((s->visionUsed && now-s->lastVisionMs<=150)?32:0)|(s->resetLocked?64:0);
++  w16(out+16,s->padSeen?s->pad.seq:65535); w16(out+18,s->motionSeen?s->motion.seq:65535);
++  w16(out+20,s->tofUsed?(uint16_t)fminf(now-s->lastTofMs,65534):65535);
++  w16(out+22,s->flowUsed?(uint16_t)fminf(now-s->lastFlowMs,65534):65535);
++  w16(out+24,s->tofCount); w16(out+26,s->flowCount); w16(out+28,s->rejected);
++}
+diff --git a/src/modules/src/platformservice.c b/src/modules/src/platformservice.c
+index 3dff5c5c..6f7ca867 100644
+--- a/src/modules/src/platformservice.c
++++ b/src/modules/src/platformservice.c
+@@ -39,6 +39,7 @@
+ #include "version.h"
+ #include "platform.h"
+ #include "app_channel.h"
++#include "m3_bridge.h"
+ #include "static_mem.h"
+ #include "ledseq.h"
+ #include "worker.h"
+@@ -80,6 +81,7 @@ void platformserviceInit(void)
+     return;
+ 
+   appchannelInit();
++  m3BridgeInit();
+ 
+   //Start the task
+   STATIC_MEM_TASK_CREATE(platformSrvTask, platformSrvTask, PLATFORM_SRV_TASK_NAME, NULL, PLATFORM_SRV_TASK_PRI);
+@@ -111,7 +113,7 @@ static void platformSrvTask(void* prm)
+         versionCommandProcess(&p);
+         break;
+       case appChannel:
+-        appchannelIncomingPacket(&p);
++        if (!m3BridgeIncoming(&p)) appchannelIncomingPacket(&p);
+         break;
+       default:
+         break;
+diff --git a/src/modules/src/supervisor.c b/src/modules/src/supervisor.c
+index a24a7e3c..648cadb2 100644
+--- a/src/modules/src/supervisor.c
++++ b/src/modules/src/supervisor.c
+@@ -537,7 +537,11 @@ static supervisorConditionBits_t updateAndPopulateConditions(SupervisorMem_t* th
+   return conditions;
+ }
+ 
++/* Observed permissions and combined emergency condition, never control inputs. */
++static uint8_t ddSafetyFlags;
+ static void updateLogData(SupervisorMem_t* this, const supervisorConditionBits_t conditions) {
++  ddSafetyFlags = (supervisorAreMotorsAllowedToRun() ? 1u : 0u)
++      | ((conditions & SUPERVISOR_CB_EMERGENCY_STOP) ? 2u : 0u);
+   this->canFly = supervisorCanFly();
+   this->isFlying = (this->state == supervisorStateFlying) || (this->state == supervisorStateWarningLevelOut);
+   this->isTumbled = (conditions & SUPERVISOR_CB_IS_TUMBLED) != 0;
+@@ -766,3 +770,7 @@ PARAM_ADD(PARAM_UINT16 | PARAM_PERSISTENT, spinupTimeout, &armingSpinupTimeoutDu
+ PARAM_ADD(PARAM_FLOAT | PARAM_PERSISTENT, crashDetectGs, &crashDetectionGs)
+ 
+ PARAM_GROUP_STOP(supervisor)
++
++LOG_GROUP_START(ddSafety)
++LOG_ADD(LOG_UINT8, flags, &ddSafetyFlags)
++LOG_GROUP_STOP(ddSafety)
+diff --git a/tools/dynamic_drone/host/dd_telemetry_config.py b/tools/dynamic_drone/host/dd_telemetry_config.py
+new file mode 100644
+index 00000000..f996879c
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_config.py
+@@ -0,0 +1,38 @@
++"""Source-audited float transport. No control/parameter writes."""
++from dataclasses import dataclass
++SIZES = {'float': 4, 'uint32_t': 4, 'uint16_t': 2, 'int16_t': 2, 'uint8_t': 1, 'int8_t': 1}
++@dataclass(frozen=True)
++class Block:
++    name: str
++    period_ms: int
++    variables: tuple
++
++def fields(group, names, kind='float'):
++    return tuple((f'{group}.{n}', kind) for n in names.split())
++BLOCKS = (
++    Block('A', 50, fields('stateEstimate', 'x y z vx vy vz')),
++    Block('B', 50, fields('stateEstimate', 'qx qy qz qw')),
++    Block('C', 50, fields('gyro', 'x y z') + fields('kalman', 'statePX statePY statePZ')),
++    Block('D', 100, fields('motion', 'deltaX deltaY', 'int16_t') + fields('motion', 'squal outlierCount', 'uint8_t') + fields('ddHealth', 'flowHealth flowReadCnt flowRejectCnt flowProcCnt', 'uint32_t')),
++    Block('E', 100, fields('range', 'zrange', 'uint16_t') + fields('ddHealth', 'tofHealth tofProcCnt', 'uint32_t')),
++    Block('F', 100, fields('kalman', 'varX varY varZ') + fields('ddHealth', 'ekfBounds estimator', 'uint8_t') + fields('ddHealth', 'ekfResetCnt', 'uint32_t')),
++    Block('G', 200, fields('pm', 'vbat') + fields('pm', 'batteryLevel', 'uint8_t') + fields('pm', 'state', 'int8_t') + fields('supervisor', 'info', 'uint16_t') + fields('ddSafety', 'flags', 'uint8_t')),
++    Block('H', 200, fields('ddHealth', 'uptimeMs', 'uint32_t') + fields('estimator', 'rtApnd rtRej')),
++)
++
++def select_blocks(toc_types):
++    """Missing fields are unavailable, type mismatches fail closed."""
++    selected, missing = [], []
++    for b in BLOCKS:
++        variables = []
++        for name, kind in b.variables:
++            if name not in toc_types:
++                missing.append(name)
++            elif toc_types[name] != kind:
++                raise ValueError(f'{name}: expected {kind}, got {toc_types[name]}')
++            else:
++                variables.append((name, kind))
++        if variables:
++            assert sum(SIZES[t] for _, t in variables) <= 26
++            selected.append(Block(b.name, b.period_ms, tuple(variables)))
++    return selected, missing
+diff --git a/tools/dynamic_drone/host/dd_telemetry_health.py b/tools/dynamic_drone/host/dd_telemetry_health.py
+new file mode 100644
+index 00000000..fecdfb78
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_health.py
+@@ -0,0 +1,40 @@
++import math
++
++def normalize(q):
++    if len(q) != 4 or not all(math.isfinite(v) for v in q):
++        raise ValueError('invalid quaternion')
++    norm = math.sqrt(sum(v*v for v in q))
++    if not 0.5 <= norm <= 1.5:
++        raise ValueError('quaternion norm outside [0.5, 1.5]')
++    return tuple(v/norm for v in q)
++
++def world_to_body(v, q):
++    if len(v) != 3 or not all(math.isfinite(a) for a in v):
++        raise ValueError('invalid velocity')
++    x,y,z,w = normalize(q)
++    # R maps body to local world in kalmanCoreExternalizeState. Invert with R^T.
++    r = ((1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)),
++         (2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)),
++         (2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)))
++    return tuple(sum(r[j][i]*v[j] for j in range(3)) for i in range(3))
++
++def counter_delta(new, old, bits=32):
++    return (new-old) & ((1 << bits)-1)
++
++def sensor_health(word, host_age_ms, stale_ms=300):
++    if word is None:
++        return {'state': 'UNAVAILABLE', 'valid': None, 'age_ms': None, 'status': None}
++    age = word & 65535
++    seen, valid, error = bool(word & (1<<25)), bool(word & (1<<24)), bool(word & (1<<26))
++    state = 'UNKNOWN' if not seen else 'VALID'
++    if error or ((seen or word & (1<<27)) and not valid): state = 'INVALID'
++    if host_age_ms > stale_ms or (seen and age + host_age_ms > stale_ms): state = 'STALE'
++    return {'state': state, 'valid': valid if seen or error or word & (1<<27) else None,
++            'age_ms': age, 'effective_age_ms': age + host_age_ms,
++            'status': (word >> 16) & 255, 'api_error': error}
++
++SUPERVISOR = ('can_arm','armed','auto_arming','can_fly','flying','tumbled',
++              'locked','crashed','high_level_active','trajectory_finished',
++              'high_level_disabled','deck_fault')
++def supervisor_flags(value):
++    return None if value is None else {name: bool(value & (1<<i)) for i,name in enumerate(SUPERVISOR)}
+diff --git a/tools/dynamic_drone/host/dd_telemetry_receiver.py b/tools/dynamic_drone/host/dd_telemetry_receiver.py
+new file mode 100644
+index 00000000..db1d2dd0
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_receiver.py
+@@ -0,0 +1,87 @@
++#!/usr/bin/env python3
++"""Read-only CRTP logging receiver. Importing this module never opens radio."""
++import argparse
++from dataclasses import asdict
++import json
++from pathlib import Path
++import threading
++import time
++from dd_telemetry_config import select_blocks
++from dd_telemetry_types import Store
++
++def clean_json(value):
++    import math
++    if isinstance(value, float) and not math.isfinite(value): return None
++    if isinstance(value, dict): return {k:clean_json(v) for k,v in value.items()}
++    if isinstance(value, (list,tuple)): return [clean_json(v) for v in value]
++    return value
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--uri', default='radio://0/80/2M')
++    parser.add_argument('--seconds', type=float, default=30)
++    parser.add_argument('--output', type=Path, default=Path('dd_telemetry.jsonl'))
++    args = parser.parse_args()
++    if args.seconds <= 0: parser.error('--seconds must be positive')
++    # Exclusive creation preserves previous captures. No radio is opened on failure.
++    with args.output.open('x') as output:
++        import cflib.crtp
++        from cflib.crazyflie import Crazyflie
++        from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
++        from cflib.crazyflie.log import LogConfig
++        cflib.crtp.init_drivers()
++        lock = threading.RLock()
++        stop = threading.Event()
++        state = {'store':None}
++        def emit(row):
++            output.write(json.dumps(clean_json(row), allow_nan=False)+'\n')
++        def lost(uri, message='disconnected'):
++            with lock:
++                if state['store']: state['store'].connected = False
++                emit({'event':'connection_lost','message':message,'host_monotonic_ns':time.monotonic_ns()})
++            stop.set()
++        cf = Crazyflie()
++        cf.connection_lost.add_callback(lost)
++        cf.disconnected.add_callback(lost)
++        with SyncCrazyflie(args.uri, cf=cf) as scf:
++            toc = {f'{group}.{name}':element.ctype for group,items in cf.log.toc.toc.items() for name,element in items.items()}
++            blocks,missing = select_blocks(toc)
++            if not blocks: raise RuntimeError('No supported telemetry logs')
++            store = state['store'] = Store(blocks)
++            store.connected = True
++            emit({'event':'configuration','missing':missing,'compatibility_mode':bool(missing),
++                  'blocks':[asdict(b) for b in blocks], 'session_id':store.session})
++            print('Compatibility mode' if missing else 'Extended telemetry', 'missing:',missing)
++            configs = []
++            def received(timestamp, data, config):
++                with lock:
++                    now = time.monotonic_ns()
++                    accepted = store.ingest(config.name,timestamp,data,now)
++                    emit({'event':'sample','block':config.name,'firmware_timestamp_ms24':timestamp,
++                          'host_monotonic_ns':now,'accepted':accepted,'data':data})
++            def error(config, message):
++                with lock: emit({'event':'log_error','block':config.name,'message':message})
++                stop.set()
++            try:
++                for b in blocks:
++                    config = LogConfig(b.name,b.period_ms)
++                    for name,kind in b.variables: config.add_variable(name,kind)
++                    cf.log.add_config(config)
++                    config.data_received_cb.add_callback(received)
++                    config.error_cb.add_callback(error)
++                    configs.append(config)
++                    config.start()
++                deadline = time.monotonic()+args.seconds
++                while time.monotonic() < deadline and not stop.wait(0.05):
++                    with lock:
++                        emit({'event':'snapshot', **asdict(store.snapshot(time.monotonic_ns()))})
++                        output.flush()
++            finally:
++                with lock:
++                    store.connected = False
++                    emit({'event':'snapshot', **asdict(store.snapshot(time.monotonic_ns()))})
++                for config in configs:
++                    try: config.stop(); config.delete()
++                    except Exception as exc:
++                        with lock: emit({'event':'cleanup_error','message':str(exc)})
++if __name__ == '__main__': main()
+diff --git a/tools/dynamic_drone/host/dd_telemetry_selftest.py b/tools/dynamic_drone/host/dd_telemetry_selftest.py
+new file mode 100644
+index 00000000..e981e0bd
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_selftest.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python3
++import math
++import unittest
++from dd_telemetry_health import *
++from dd_telemetry_config import *
++from dd_telemetry_types import Store
++
++class Tests(unittest.TestCase):
++    def close(self,a,b):
++        for x,y in zip(a,b): self.assertAlmostEqual(x,y,places=6)
++    def test_rotations(self):
++        s=math.sqrt(.5)
++        self.close(world_to_body((1,2,3),(0,0,0,1)),(1,2,3))
++        self.close(world_to_body((1,0,0),(0,0,s,s)),(0,-1,0))
++        self.close(world_to_body((1,0,0),(0,0,-s,s)),(0,1,0))
++        self.close(world_to_body((0,1,0),(s,0,0,s)),(0,0,-1))
++        self.close(world_to_body((0,0,1),(0,s,0,s)),(-1,0,0))
++    def test_invalid(self):
++        for q in ((0,0,0,0),(0,0,0,2),(math.nan,0,0,1),(0,math.inf,0,1)):
++            with self.assertRaises(ValueError): normalize(q)
++        for x in (math.nan,math.inf):
++            with self.assertRaises(ValueError): world_to_body((x,0,0),(0,0,0,1))
++    def test_layout_and_compatibility(self):
++        full = dict(v for b in BLOCKS for v in b.variables)
++        blocks,missing = select_blocks(full)
++        self.assertFalse(missing); self.assertEqual(len(blocks),8)
++        self.assertLessEqual(sum(len(b.variables) for b in blocks),128)
++        self.assertTrue(all(sum(SIZES[t] for _,t in b.variables)<=26 for b in blocks))
++        old = {n:t for n,t in full.items() if not n.startswith('ddHealth.')}
++        blocks,missing=select_blocks(old)
++        self.assertTrue(missing)
++        self.assertEqual(sensor_health(None,0)['state'],'UNAVAILABLE')
++        old['stateEstimate.x']='uint16_t'
++        with self.assertRaises(ValueError): select_blocks(old)
++    def test_health(self):
++        for status in (0,176):
++            word = (status<<16)|(1<<25)|(1<<24)|10
++            self.assertEqual(sensor_health(word,10)['state'],'VALID')
++            self.assertEqual(sensor_health(word & ~(1<<24),10)['state'],'INVALID')
++            self.assertEqual(sensor_health(word,400)['state'],'STALE')
++        self.assertEqual(sensor_health(65535,0)['state'],'UNKNOWN')
++        self.assertEqual(sensor_health(1<<26,0)['state'],'INVALID')
++    def test_timestamp_counter_and_stale(self):
++        s=Store(BLOCKS);s.connected=True
++        s.ingest('A',0xfffff0,{},0)
++        s.ingest('A',34,{},50_000_000)
++        self.assertEqual(s.stats['A']['estimated_missing'],0)
++        self.assertFalse(s.ingest('A',34,{},51_000_000))
++        self.assertFalse(s.ingest('A',33,{},52_000_000))
++        self.assertTrue(s.snapshot(100_000_000).valid_by_block['A'])
++        self.assertFalse(s.snapshot(250_000_000).valid_by_block['A'])
++        self.assertEqual(counter_delta(0,0xffffffff),1)
++    def test_reset_and_session(self):
++        s=Store(BLOCKS); s.connected=True
++        s.ingest('F',100,{'ddHealth.ekfResetCnt':0xffffffff},0)
++        s.ingest('A',110,{},0)
++        s.ingest('F',200,{'ddHealth.ekfResetCnt':0},0)
++        self.assertEqual(s.reset_events,1);self.assertNotIn('A',s.samples)
++        s.ingest('H',300,{'ddHealth.uptimeMs':10000},0)
++        old=s.session
++        s.ingest('H',10,{'ddHealth.uptimeMs':10},0)
++        self.assertNotEqual(s.session,old);self.assertEqual(s.reboot_suspicions,1)
++    def test_snapshot_conversion_and_skew(self):
++        s=Store(BLOCKS);s.connected=True
++        s.ingest('A',100,dict(zip(('stateEstimate.'+k for k in 'x y z vx vy vz'.split()),(1,2,3,1,0,0))),0)
++        s.ingest('B',100,dict(zip(('stateEstimate.'+k for k in 'qx qy qz qw'.split()),(0,0,0,1))),0)
++        self.close(s.snapshot(0).values['velocity_body_mps'],(1,0,0))
++        s.ingest('B',200,{'stateEstimate.qx':0,'stateEstimate.qy':0,'stateEstimate.qz':0,'stateEstimate.qw':1},0)
++        self.assertIsNone(s.snapshot(0).values['velocity_body_mps'])
++        self.assertIsNone(s.snapshot(0).boot_id)
++    def test_supervisor(self):
++        self.assertTrue(supervisor_flags(2)['armed'])
++        self.assertFalse(supervisor_flags(1)['armed'])
++        self.assertTrue(supervisor_flags(2048)['deck_fault'])
++
++if __name__ == '__main__': unittest.main(verbosity=2)
+diff --git a/tools/dynamic_drone/host/dd_telemetry_types.py b/tools/dynamic_drone/host/dd_telemetry_types.py
+new file mode 100644
+index 00000000..72aec7fd
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_types.py
+@@ -0,0 +1,118 @@
++"""Per-block samples; snapshots never assert simultaneous sensor acquisition."""
++from dataclasses import dataclass, field
++import math
++import uuid
++from dd_telemetry_health import normalize, world_to_body, sensor_health, supervisor_flags, counter_delta
++
++@dataclass
++class TelemetrySnapshot:
++    host_receive_time_ns: int
++    session_id: str
++    boot_id: object = None  # Firmware has no reliable boot identifier.
++    values: dict = field(default_factory=dict)
++    source_timestamp_by_block: dict = field(default_factory=dict)
++    valid_by_block: dict = field(default_factory=dict)
++    age_by_block: dict = field(default_factory=dict)
++    diagnostics: dict = field(default_factory=dict)
++
++class Store:
++    def __init__(self, blocks):
++        self.blocks = {b.name:b for b in blocks}
++        self.samples = {}
++        self.last_timestamp = {}
++        self.unwrapped = {}
++        self.stats = {b.name:dict(duplicates=0, reordered=0, estimated_missing=0) for b in blocks}
++        self.session = str(uuid.uuid4())
++        self.connected = False
++        self.last_reset = self.last_uptime = None
++        self.reset_events = self.reboot_suspicions = 0
++
++    def ingest(self, name, timestamp, data, now):
++        timestamp &= 0xffffff
++        old = self.last_timestamp.get(name)
++        if old is not None:
++            delta = counter_delta(timestamp, old, 24)
++            if delta == 0:
++                self.stats[name]['duplicates'] += 1
++                return False
++            if delta > 0x800000:
++                # Ambiguous reboot/reordering; never silently mix epochs.
++                self.stats[name]['reordered'] += 1
++                if name != 'H': return False
++        uptime = data.get('ddHealth.uptimeMs')
++        if uptime is not None and self.last_uptime is not None:
++            d = counter_delta(uptime, self.last_uptime)
++            if d > 0x80000000:
++                self.reboot_suspicions += 1
++                self.session = str(uuid.uuid4())
++                self.samples.clear(); self.last_timestamp.clear(); self.unwrapped.clear()
++                self.last_reset = None
++                old = None
++        if old is not None and counter_delta(timestamp, old, 24) > 0x800000:
++            return False
++        if uptime is not None: self.last_uptime = uptime
++        reset = data.get('ddHealth.ekfResetCnt')
++        if reset is not None:
++            if self.last_reset is not None and reset != self.last_reset:
++                self.reset_events += counter_delta(reset, self.last_reset)
++                # Invalidate all state collected before observing reset.
++                for k in ('A','B','C'): self.samples.pop(k, None)
++            self.last_reset = reset
++        if old is not None and counter_delta(timestamp, old, 24) < 0x800000:
++            delta = counter_delta(timestamp, old, 24)
++            self.stats[name]['estimated_missing'] += max(0, round(delta/self.blocks[name].period_ms)-1)
++        self.unwrapped[name] = timestamp if old is None else self.unwrapped[name] + counter_delta(timestamp, old, 24)
++        self.last_timestamp[name] = timestamp
++        self.samples[name] = (timestamp, now, dict(data))
++        return True
++
++    def snapshot(self, now):
++        out = TelemetrySnapshot(now, self.session)
++        raw = {}
++        for name,b in self.blocks.items():
++            sample = self.samples.get(name)
++            age = None if sample is None else (now-sample[1])/1e6
++            out.age_by_block[name] = age
++            out.valid_by_block[name] = bool(self.connected and age is not None and age <= 3*b.period_ms)
++            if sample:
++                out.source_timestamp_by_block[name] = {'firmware_log_ms24':sample[0], 'firmware_log_unwrapped_ms':self.unwrapped[name], 'host_monotonic_ns':sample[1]}
++                raw.update(sample[2])
++        def vector(prefix, keys):
++            a = [raw.get(prefix+'.'+k) for k in keys.split()]
++            return tuple(a) if all(v is not None and math.isfinite(v) for v in a) else None
++        v = out.values
++        v['position_world_m'] = vector('stateEstimate','x y z')
++        v['velocity_world_mps'] = vector('stateEstimate','vx vy vz')
++        v['kalman_velocity_body_mps'] = vector('kalman','statePX statePY statePZ')
++        v['quaternion_xyzw'] = None
++        q = vector('stateEstimate','qx qy qz qw')
++        if q:
++            try: v['quaternion_xyzw'] = normalize(q)
++            except ValueError: pass
++        v['velocity_body_mps'] = None
++        if v['velocity_world_mps'] and v['quaternion_xyzw'] and all(out.valid_by_block.get(k) for k in ('A','B')):
++            ta,tb = (self.samples[k][0] for k in ('A','B'))
++            skew = min(counter_delta(ta,tb,24),counter_delta(tb,ta,24))
++            if skew <= 50: v['velocity_body_mps'] = world_to_body(v['velocity_world_mps'],v['quaternion_xyzw'])
++        gyro = vector('gyro','x y z')
++        v['angular_velocity_body_radps'] = None if gyro is None else tuple(math.radians(x) for x in gyro)
++        v['tof_range_m'] = raw.get('range.zrange')/1000 if 'range.zrange' in raw else None
++        for sensor,block in (('flow','D'),('tof','E')):
++            h = sensor_health(raw.get('ddHealth.'+sensor+'Health'), out.age_by_block.get(block) or 0)
++            if not self.connected and h['state'] != 'UNAVAILABLE': h['state']='STALE'
++            v[sensor+'_health'] = h
++        for key,source in {'flow_dx':'motion.deltaX','flow_dy':'motion.deltaY','flow_squal':'motion.squal',
++                           'battery_voltage':'pm.vbat','battery_level':'pm.batteryLevel','battery_state':'pm.state',
++                           'ekf_reset_counter':'ddHealth.ekfResetCnt','ekf_bounds':'ddHealth.ekfBounds',
++                           'estimator':'ddHealth.estimator'}.items(): v[key]=raw.get(source)
++        safety = raw.get('ddSafety.flags')
++        v['motors_allowed'] = None if safety is None else bool(safety & 1)
++        v['emergency_stop'] = None if safety is None else bool(safety & 2)
++        v['ekf_variance'] = vector('kalman','varX varY varZ')
++        v['ekf_health'] = 'UNKNOWN' # Bounds/variance cannot establish overall estimator health.
++        v['supervisor_state'] = supervisor_flags(raw.get('supervisor.info'))
++        v['arm_state'] = None if v['supervisor_state'] is None else v['supervisor_state']['armed']
++        v['raw'] = raw
++        out.diagnostics = {'connected': self.connected, 'blocks':self.stats,
++                           'reset_events':self.reset_events,'reboot_suspicions':self.reboot_suspicions}
++        return out
+diff --git a/tools/dynamic_drone/tests/stubs/FreeRTOS.h b/tools/dynamic_drone/tests/stubs/FreeRTOS.h
+new file mode 100644
+index 00000000..4a613d9c
+--- /dev/null
++++ b/tools/dynamic_drone/tests/stubs/FreeRTOS.h
+@@ -0,0 +1,4 @@
++#include <stdint.h>
++#define T2M(t) (t)
++#define taskENTER_CRITICAL() ((void)0)
++#define taskEXIT_CRITICAL() ((void)0)
+diff --git a/tools/dynamic_drone/tests/stubs/estimator.h b/tools/dynamic_drone/tests/stubs/estimator.h
+new file mode 100644
+index 00000000..46c40835
+--- /dev/null
++++ b/tools/dynamic_drone/tests/stubs/estimator.h
+@@ -0,0 +1 @@
++static inline int stateEstimatorGetType(void) { return 2; }
+diff --git a/tools/dynamic_drone/tests/stubs/log.h b/tools/dynamic_drone/tests/stubs/log.h
+new file mode 100644
+index 00000000..de43942d
+--- /dev/null
++++ b/tools/dynamic_drone/tests/stubs/log.h
+@@ -0,0 +1,5 @@
++typedef struct { union { uint32_t (*acquireUInt32)(uint32_t,void*); uint8_t (*acquireUInt8)(uint32_t,void*); }; void *data; } logByFunction_t;
++#define LOG_GROUP_START(x)
++#define LOG_GROUP_STOP(x)
++#define LOG_ADD(a,b,c)
++#define LOG_ADD_BY_FUNCTION(a,b,c)
+diff --git a/tools/dynamic_drone/tests/stubs/task.h b/tools/dynamic_drone/tests/stubs/task.h
+new file mode 100644
+index 00000000..1b388603
+--- /dev/null
++++ b/tools/dynamic_drone/tests/stubs/task.h
+@@ -0,0 +1,2 @@
++extern uint32_t testTick;
++#define xTaskGetTickCount() testTick
+diff --git a/tools/dynamic_drone/tests/test_health.c b/tools/dynamic_drone/tests/test_health.c
+new file mode 100644
+index 00000000..3de047ae
+--- /dev/null
++++ b/tools/dynamic_drone/tests/test_health.c
+@@ -0,0 +1,37 @@
++/* Execute actual firmware diagnostic implementation with RTOS/log stubs. */
++#include <assert.h>
++#include <stdio.h>
++#include "../../../src/modules/src/dd_health.c"
++uint32_t testTick;
++int main(void) {
++  assert((sensorWord(0,&flow)&65535)==65535);
++  assert(!(sensorWord(0,&flow)&(1u<<25)));
++  testTick=100;
++  ddHealthFlow(0xB0,true,false,false);
++  assert(sensorWord(0,&flow)==((0xBu<<24)|(0xB0u<<16)));
++  testTick=110;
++  ddHealthFlow(0,false,true,false);
++  assert((sensorWord(0,&flow)&65535)==10);
++  assert(!(sensorWord(0,&flow)&(1u<<24)));
++  assert(flowReads==2 && flowRejected==1);
++  ddHealthTof(0,true,false);
++  testTick=120;
++  ddHealthTof(2,false,false);
++  assert((sensorWord(0,&tof)&65535)==10);
++  ddHealthTof(255,false,true);
++  assert(sensorWord(0,&tof)&(1u<<26));
++  testTick=80000;
++  assert((sensorWord(0,&tof)&65535)==65535);
++  testTick=0xfffffff0;
++  ddHealthTof(0,true,false);
++  testTick=0x10;
++  assert((sensorWord(0,&tof)&65535)==32);
++  resets=0xffffffff;
++  ddHealthEkfReset(); assert(resets==0 && bounds==0);
++  ddHealthEkfBounds(false); assert(bounds==2);
++  ddHealthEkfBounds(true); assert(bounds==1);
++  flowProcessed=0xffffffff;
++  ddHealthFlowProcessed(); assert(flowProcessed==0);
++  ddHealthTofProcessed(); assert(tofProcessed==1);
++  puts("PASS: firmware sensor transitions, age saturation/wrap, counters and reset");
++}
+diff --git a/tools/dynamic_drone/tests/validate_elf.py b/tools/dynamic_drone/tests/validate_elf.py
+new file mode 100644
+index 00000000..30962372
+--- /dev/null
++++ b/tools/dynamic_drone/tests/validate_elf.py
+@@ -0,0 +1,21 @@
++#!/usr/bin/env python3
++"""Validate actual linked log types using firmware numeric type IDs."""
++from pathlib import Path
++import sys
++ROOT=Path(__file__).resolve().parents[3]
++sys.path[:0]=[str(ROOT/'tools/verify'),str(ROOT/'tools/dynamic_drone/host')]
++from elf_sanity import ElfFile,check_structs
++from dd_telemetry_config import BLOCKS,SIZES
++TYPES={'uint8_t':1,'uint16_t':2,'uint32_t':3,'int8_t':4,'int16_t':5,'float':7}
++with (ROOT/'build/cf2.elf').open('rb') as f:
++    logs=check_structs(ElfFile(f),'log',False)
++for b in BLOCKS:
++    size=sum(SIZES[t] for _,t in b.variables)
++    assert size<=26
++    for name,kind in b.variables:
++        assert name in logs, name
++        assert logs[name]&15 == TYPES[kind], (name,kind,logs[name]&15)
++    print(f'{b.name}: {size} bytes, {1000/b.period_ms:g} Hz, types match ELF')
++assert len([n for n in logs if n.startswith('ddHealth.')])==10
++assert 'ddSafety.flags' in logs
++print(f'PASS: {len(logs)} unique linked logs; ddHealth 10 + ddSafety 1; all configured types verified')
+diff --git a/tools/m3/host/m3_cli.py b/tools/m3/host/m3_cli.py
+new file mode 100644
+index 00000000..7b943057
+--- /dev/null
++++ b/tools/m3/host/m3_cli.py
+@@ -0,0 +1,54 @@
++#!/usr/bin/env python3
++"""Observation-only bench tool. Does not send Hover, ARM, motor or reset commands.
++For flight, import M3Client into the process that ALREADY owns the radio connection.
++"""
++import argparse
++import dataclasses
++import json
++import sys
++import time
++from m3_client import M3Client,M3Error
++from m3_protocol import Config,PadObservation,RoverMotion
++
++def parse_observation(obj):
++    p=obj['pad'];r=obj['rover']
++    return (PadObservation(p['captured_monotonic_s'],tuple(p['relative_world_m']),p['position_sigma_m'],
++              p.get('yaw_world_rad',0),p.get('tilt_rad',0),p['target_id'],p['valid']),
++            RoverMotion(r['captured_monotonic_s'],tuple(r['velocity_world_mps']),r['velocity_sigma_mps'],
++              r.get('yaw_rate_radps',0),r['target_id'],r['valid']))
++def main():
++    ap=argparse.ArgumentParser(description=__doc__)
++    ap.add_argument('--uri',required=True)
++    ap.add_argument('--stationary',action='store_true',help='explicitly verified stopped rover; velocity input still required')
++    ap.add_argument('--stream',action='store_true',help='activate M3 and read LIVE observations from stdin JSONL')
++    ap.add_argument('--height',type=float,default=.26);ap.add_argument('--width',type=float,default=.30)
++    ap.add_argument('--length',type=float,default=.30);ap.add_argument('--target-id',type=int,default=1)
++    ap.add_argument('--sensor-z',type=float,default=0,help='calibrated sensor plane Z relative to body origin in meters')
++    args=ap.parse_args()
++    # Lazy dependency: help and offline tests do not require cflib or a radio.
++    import cflib.crtp
++    from cflib.crazyflie import Crazyflie
++    from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
++    cflib.crtp.init_drivers()
++    with SyncCrazyflie(args.uri,cf=Crazyflie()) as scf:
++        with M3Client(scf.cf) as m3:
++            if not args.stream:
++                print(json.dumps(dataclasses.asdict(m3.sync())))
++                return
++            status=m3.start(Config(args.stationary,args.height,args.width,args.length,target_id=args.target_id,
++                                   sensor_z_body_m=args.sensor_z))
++            print(json.dumps(dataclasses.asdict(status)),flush=True)
++            last=None
++            for line in sys.stdin:
++                if not line.strip():continue
++                now=time.monotonic()
++                if last is not None and now-last<.049:
++                    raise M3Error('input exceeds20Hz; throttle the producer without restamping measurements')
++                m3.send_observation(*parse_observation(json.loads(line)));last=now
++                status=m3.latest_status()
++                if status: print(json.dumps(dataclasses.asdict(status)),flush=True)
++            status=m3.end()
++            if status:print(json.dumps(dataclasses.asdict(status)),flush=True)
++if __name__=='__main__':
++    try:main()
++    except (M3Error,ValueError,KeyError) as exc:print(str(exc),file=sys.stderr);sys.exit(2)
+diff --git a/tools/m3/host/m3_client.py b/tools/m3/host/m3_client.py
+new file mode 100644
+index 00000000..51c5eeaa
+--- /dev/null
++++ b/tools/m3/host/m3_client.py
+@@ -0,0 +1,129 @@
++"""Observation-only client sharing the existing cflib Crazyflie connection.
++Use start/end on a worker thread; never block the existing hover-command loop.
++Input coordinates MUST use the EKF local-world axes, at capture time.
++"""
++import math
++import secrets
++import threading
++import time
++from m3_protocol import Config, Kind, Reason, Status, PadObservation, RoverMotion, header, decode_status
++
++class M3Error(RuntimeError): pass
++
++class M3Client:
++    def __init__(self, cf, *, clock=time.monotonic):
++        self.cf=cf; self.clock=clock; self.session=secrets.randbelow(0xffffffff)+1
++        self._seq=0; self._condition=threading.Condition(); self._request_lock=threading.Lock()
++        self._publish_lock=threading.Lock(); self._replies={}; self._pending=set()
++        self._offset=None; self._sync_time=0; self._uncertainty=0
++        self._stop=threading.Event(); self._thread=None; self._active=False; self._closed=False
++        self.config=None; self.status=None; self.status_received_at=None; self.last_error=None
++        self._last_pad_time=None; self._last_motion_time=None
++        self.cf.appchannel.packet_received.add_callback(self._receive)
++    def _next(self):
++        with self._condition:
++            value=self._seq; self._seq=(self._seq+1)%65535; return value
++    def _receive(self,data):
++        try: status=decode_status(data)
++        except (ValueError,TypeError): return
++        if status.session_echo!=self.session: return
++        with self._condition:
++            # Delayed/reordered reports may acknowledge a pending request, but
++            # must not replace newer mission state or refresh its receipt age.
++            delta = 0 if self.status is None else (status.firmware_ms-self.status.firmware_ms)&0xffffffff
++            if self.status is None or delta < 0x80000000:
++                self.status=status; self.status_received_at=self.clock()
++            if status.sequence_echo in self._pending: self._replies[status.sequence_echo]=status
++            self._condition.notify_all()
++    def _request(self,packet,seq,timeout=.4):
++        # No CRTP expected_reply retry: retries below preserve session and original capture stamp.
++        with self._request_lock:
++            with self._condition: self._pending.add(seq)
++            try:
++                for _ in range(3):
++                    self.cf.appchannel.send_packet(packet)
++                    with self._condition:
++                        if not self._condition.wait_for(lambda:seq in self._replies,timeout): continue
++                        status=self._replies.pop(seq)
++                    if status.reason!=Reason.OK: raise M3Error(f'firmware rejected request: {status.reason.name}')
++                    return status
++                raise M3Error('M3 response timeout; do not assume request was accepted')
++            finally:
++                with self._condition:
++                    self._pending.discard(seq);self._replies.pop(seq,None)
++    def sync(self):
++        seq=self._next(); start=self.clock()
++        status=self._request(header(Kind.SYNC,self.session,seq),seq)
++        end=self.clock();rtt=end-start
++        # A retry makes this bound conservative; reject rather than invent a small uncertainty.
++        uncertainty=math.ceil(rtt*500)+2
++        if uncertainty>25: raise M3Error(f'clock RTT too large ({rtt*1000:.1f}ms)')
++        with self._condition:
++            self._offset=status.firmware_ms-(start+end)*500
++            self._sync_time=end;self._uncertainty=uncertainty
++        return status
++    def _stamp(self,captured):
++        now=self.clock()
++        if not math.isfinite(captured) or captured>now or now-captured>.10:
++            raise M3Error('capture timestamp is future/stale or not host monotonic time')
++        with self._condition:
++            if self._offset is None or now-self._sync_time>2: raise M3Error('clock mapping expired')
++            uncertainty=self._uncertainty+math.ceil(max(0,now-self._sync_time))
++            if uncertainty>25: raise M3Error('clock uncertainty too large')
++            return round(captured*1000+self._offset)&0xffffffff,uncertainty
++    def start(self,config:Config):
++        if self._closed or self._active: raise M3Error('client closed/already started')
++        # Challenge + clock mapping; START never silently steals another active session.
++        self.sync();time.sleep(.02)
++        seq=self._next();stamp,_=self._stamp(self.clock())
++        status=self._request(config.encode(self.session,seq,stamp),seq)
++        if not status.active: raise M3Error('START response is not active')
++        self.config=config;self._active=True;self._stop.clear()
++        self._thread=threading.Thread(target=self._maintain,name='m3-clock',daemon=True)
++        self._thread.start();return status
++    def _maintain(self):
++        while not self._stop.wait(.8):
++            try: self.sync(); self.last_error=None
++            except Exception as exc:
++                self.last_error=str(exc)
++                # Observations are refused when sync expires. Never change commander output here.
++    def send_observation(self,pad:PadObservation,motion:RoverMotion):
++        with self._publish_lock:
++            if not self._active: raise M3Error('M3 is not active')
++            status=self.latest_status()
++            if status is None or not status.active:
++                raise M3Error('firmware status missing/stale or session inactive')
++            if self.config.target_id!=pad.target_id or pad.target_id!=motion.target_id:
++                raise M3Error('target ID mismatch')
++            if abs(pad.captured_monotonic_s-motion.captured_monotonic_s)>.05:
++                raise M3Error('pad/motion capture times differ by more than 50ms')
++            if self.config.stationary and any(abs(v)>.01 for v in motion.velocity_world_mps):
++                raise M3Error('nonzero motion in stationary session')
++            for name,stamp,last in (('pad',pad.captured_monotonic_s,self._last_pad_time),
++                                    ('motion',motion.captured_monotonic_s,self._last_motion_time)):
++                if last is not None and stamp<=last: raise M3Error(f'{name} capture timestamp did not advance')
++            ps,pu=self._stamp(pad.captured_monotonic_s);ms,mu=self._stamp(motion.captured_monotonic_s)
++            pseq,mseq=self._next(),self._next()
++            # Validate BOTH before sending either; two frames are paired by time and target, not arrival order.
++            pp=pad.encode(self.session,pseq,ps,pu);mp=motion.encode(self.session,mseq,ms,mu)
++            self.cf.appchannel.send_packet(pp);self.cf.appchannel.send_packet(mp)
++            self._last_pad_time=pad.captured_monotonic_s;self._last_motion_time=motion.captured_monotonic_s
++            return pseq,mseq
++    def latest_status(self,max_age=.25):
++        with self._condition:
++            if self.status_received_at is None or self.clock()-self.status_received_at>max_age: return None
++            return self.status
++    def end(self):
++        self._stop.set()
++        if self._thread and self._thread is not threading.current_thread(): self._thread.join(timeout=1.5)
++        if not self._active: return self.latest_status()
++        stamp,_=self._stamp(self.clock());seq=self._next()
++        try: return self._request(header(Kind.END,self.session,seq,stamp),seq)
++        finally: self._active=False
++    def close(self):
++        try: self.end()
++        finally:
++            self._closed=True;self._stop.set()
++            self.cf.appchannel.packet_received.remove_callback(self._receive)
++    def __enter__(self): return self
++    def __exit__(self,*args): self.close()
+diff --git a/tools/m3/host/m3_protocol.py b/tools/m3/host/m3_protocol.py
+new file mode 100644
+index 00000000..ed5f8a8b
+--- /dev/null
++++ b/tools/m3/host/m3_protocol.py
+@@ -0,0 +1,120 @@
++"""M3 v1, CRTP app channel 13:2. Fixed world axes, SI public API, LE wire units.
++This module never sends commander, arm, motor or parameter packets.
++"""
++from dataclasses import dataclass
++from enum import IntEnum
++import math
++import struct
++
++MAGIC, VERSION = 0xD3, 1
++HEADER = struct.Struct('<BBBBIHI')
++class Kind(IntEnum):
++    SYNC=1; START=2; PAD=3; MOTION=4; END=5; QUERY=6; STATUS=128
++class Reason(IntEnum):
++    OK=0; BAD_PACKET=1; BAD_SESSION=2; OLD=3; BAD_VALUE=4
++    BUSY=5; EXPIRED=6; OVERFLOW=7; RESET=8; UNSUPPORTED=9
++class Surface(IntEnum):
++    BASE=0; WAIT=1; PAD=2; TRANSITION=3; EXIT=4; LOCKED=5
++
++def finite(value, low, high, name):
++    value=float(value)
++    if not math.isfinite(value) or not low <= value <= high:
++        raise ValueError(f'{name} must be finite in [{low}, {high}]')
++    return value
++
++def mm(value, low, high, name):
++    return round(finite(value, low, high, name)*1000)
++
++def integer(value, low, high, name):
++    if isinstance(value,bool) or int(value)!=value or not low <= value <= high:
++        raise ValueError(f'invalid {name}')
++    return int(value)
++
++def header(kind, session, sequence, stamp_ms=0, flags=0):
++    return HEADER.pack(MAGIC, VERSION, int(kind), flags,
++        integer(session,1,0xffffffff,'session'), integer(sequence,0,65534,'sequence'),
++        integer(stamp_ms,0,0xffffffff,'timestamp'))
++
++@dataclass(frozen=True)
++class Config:
++    stationary: bool
++    pad_height_m: float=.26
++    pad_width_m: float=.30
++    pad_length_m: float=.30
++    height_sigma_m: float=.01
++    target_id: int=1
++    sensor_z_body_m: float=0.0
++    edge_margin_m: float=.02
++    def encode(self,session,seq,stamp):
++        return header(Kind.START,session,seq,stamp,int(self.stationary))+struct.pack('<fHHHHhH',
++            finite(self.pad_height_m,.05,1,'height'),mm(self.pad_width_m,.15,1,'width'),
++            mm(self.pad_length_m,.15,1,'length'),mm(self.height_sigma_m,.005,.05,'height sigma'),
++            integer(self.target_id,1,65535,'target id'),mm(self.sensor_z_body_m,-.05,.05,'sensor Z'),
++            mm(self.edge_margin_m,.02,.08,'edge margin'))
++
++@dataclass(frozen=True)
++class PadObservation:
++    captured_monotonic_s: float
++    relative_world_m: tuple
++    position_sigma_m: float
++    yaw_world_rad: float=0.0
++    tilt_rad: float=0.0
++    target_id: int=1
++    valid: bool=True
++    def encode(self,session,seq,stamp,uncertainty):
++        if len(self.relative_world_m)!=3: raise ValueError('relative position requires XYZ')
++        x,y,z=self.relative_world_m
++        return header(Kind.PAD,session,seq,stamp,int(self.valid))+struct.pack('<hhhHhHHH',
++            mm(x,-5,5,'relative X'),mm(y,-5,5,'relative Y'),mm(z,-3,3,'relative Z'),
++            mm(self.position_sigma_m,.001,.1,'position sigma'),mm(self.yaw_world_rad,-3.142,3.142,'pad yaw'),
++            mm(self.tilt_rad,0,1.571,'pad tilt'),integer(self.target_id,1,65535,'target id'),
++            integer(uncertainty,0,25,'time uncertainty'))
++
++@dataclass(frozen=True)
++class RoverMotion:
++    captured_monotonic_s: float
++    velocity_world_mps: tuple
++    velocity_sigma_mps: float
++    yaw_rate_radps: float=0.0
++    target_id: int=1
++    valid: bool=True
++    def encode(self,session,seq,stamp,uncertainty):
++        if len(self.velocity_world_mps)!=3: raise ValueError('velocity requires XYZ')
++        x,y,z=self.velocity_world_mps
++        return header(Kind.MOTION,session,seq,stamp,int(self.valid))+struct.pack('<hhhhHHHH',
++            mm(x,-2,2,'velocity X'),mm(y,-2,2,'velocity Y'),mm(z,-.03,.03,'velocity Z'),
++            mm(self.yaw_rate_radps,-.01,.01,'yaw rate'),mm(self.velocity_sigma_mps,.005,.5,'velocity sigma'),
++            integer(self.target_id,1,65535,'target id'),integer(uncertainty,0,25,'time uncertainty'),0)
++
++@dataclass(frozen=True)
++class Status:
++    reason: Reason
++    session_echo: int
++    sequence_echo: int
++    firmware_ms: int
++    surface: Surface
++    flags: int
++    pad_sequence: int
++    motion_sequence: int
++    tof_age_ms: int
++    flow_age_ms: int
++    tof_count: int
++    flow_count: int
++    rejected: int
++    @property
++    def active(self): return bool(self.flags&1)
++    @property
++    def transition_pending(self): return bool(self.flags&2)
++    @property
++    def observations_ready(self):
++        # Fusion availability only; NOT permission to descend, touch down or disarm.
++        return (self.active and bool(self.flags&4) and bool(self.flags&8)
++                and bool(self.flags&(16|32)) and not bool(self.flags&64))
++
++def decode_status(data):
++    data=bytes(data)
++    if len(data)!=30: raise ValueError('status length must be 30')
++    magic,version,kind,reason,sid,seq,stamp=HEADER.unpack_from(data)
++    if (magic,version,kind)!=(MAGIC,VERSION,Kind.STATUS): raise ValueError('not an M3 status')
++    surface,flags,*values=struct.unpack_from('<BBHHHHHHH',data,14)
++    return Status(Reason(reason),sid,seq,stamp,Surface(surface),flags,*values)
+diff --git a/tools/m3/host/m3_ros_adapter.py b/tools/m3/host/m3_ros_adapter.py
+new file mode 100644
+index 00000000..81e0128b
+--- /dev/null
++++ b/tools/m3/host/m3_ros_adapter.py
+@@ -0,0 +1,87 @@
++"""Dependency-free ROS callback adapter for an EXISTING M3Client/cflib connection.
++Feed PoseWithCovarianceStamped (relative pad pose expressed in EKF WORLD axes)
++and Odometry (rover twist expressed in those SAME WORLD axes).
++No ROS node, connection, flight command, or coordinate transform is created here.
++"""
++import math
++import threading
++import time
++from m3_client import M3Error
++from m3_protocol import PadObservation, RoverMotion
++
++class RosClockMapper:
++    def __init__(self, clock=time.monotonic):
++        self.clock=clock;self.previous=None;self.failed=False
++    def capture_time(self,stamp_ns,ros_now_ns):
++        now=self.clock()
++        if self.failed: raise M3Error('ROS clock discontinuity: reset mapper and restart observation session')
++        if self.previous:
++            prev_ros,prev_mono=self.previous
++            if abs((ros_now_ns-prev_ros)*1e-9-(now-prev_mono))>.05:
++                self.failed=True;raise M3Error('ROS clock jump/pause detected')
++        self.previous=(ros_now_ns,now)
++        age=(ros_now_ns-stamp_ns)*1e-9
++        if stamp_ns<=0 or not 0<=age<=.10: raise M3Error('ROS measurement stamp is zero/future/stale')
++        return now-age
++
++def stamp_ns(header):return int(header.stamp.sec)*1000000000+int(header.stamp.nanosec)
++def sigma_from_covariance(cov,indices):
++    values=[float(cov[i]) for i in indices]
++    if any(not math.isfinite(v) or v<=0 for v in values):
++        raise M3Error('positive finite covariance required; zero/unknown covariance is not certainty')
++    return math.sqrt(max(values))
++
++def orientation(q):
++    values=[float(q.x),float(q.y),float(q.z),float(q.w)]
++    norm=math.sqrt(sum(v*v for v in values))
++    if not math.isfinite(norm) or abs(norm-1)>.02:raise M3Error('invalid quaternion')
++    x,y,z,w=[v/norm for v in values]
++    yaw=math.atan2(2*(w*z+x*y),1-2*(y*y+z*z))
++    tilt=math.acos(max(-1,min(1,1-2*(x*x+y*y))))
++    return yaw,tilt
++
++class ROSObservationAdapter:
++    def __init__(self,client,*,world_frame='cf_world',clock=time.monotonic):
++        self.client=client;self.world_frame=world_frame;self.clock=clock
++        self.mapper=RosClockMapper(clock);self._lock=threading.Lock()
++        self.pad=None;self.motion=None;self.last_pad_stamp=None;self.last_motion_stamp=None
++        self.last_sent=None;self.last_send_time=None
++    def on_pad(self,msg,ros_now_ns,*,target_id,valid=True):
++        """msg pose.position is PAD_CENTER minus DRONE_ORIGIN in cf_world axes.
++        pose.orientation is pad orientation in cf_world. Caller must transform the
++        camera observation with calibrated extrinsics + capture-time attitude first.
++        """
++        with self._lock:
++            if msg.header.frame_id!=self.world_frame:raise M3Error('pad frame mismatch')
++            stamp=stamp_ns(msg.header)
++            if self.last_pad_stamp is not None and stamp<=self.last_pad_stamp:raise M3Error('duplicate/reordered ROS pad stamp')
++            capture=self.mapper.capture_time(stamp,ros_now_ns)
++            p=msg.pose.pose.position;yaw,tilt=orientation(msg.pose.pose.orientation)
++            sigma=sigma_from_covariance(msg.pose.covariance,(0,7,14))
++            self.pad=PadObservation(capture,(p.x,p.y,p.z),sigma,yaw,tilt,target_id,valid)
++            self.last_pad_stamp=stamp
++    def on_rover(self,msg,ros_now_ns,*,target_id,valid=True):
++        """Odometry twist is normally in child_frame_id. Require child_frame_id
++        == cf_world; rover/body-frame twist MUST be transformed upstream.
++        """
++        with self._lock:
++            if msg.header.frame_id!=self.world_frame or msg.child_frame_id!=self.world_frame:
++                raise M3Error('rover twist must explicitly be expressed in cf_world')
++            stamp=stamp_ns(msg.header)
++            if self.last_motion_stamp is not None and stamp<=self.last_motion_stamp:raise M3Error('duplicate/reordered ROS rover stamp')
++            capture=self.mapper.capture_time(stamp,ros_now_ns)
++            v=msg.twist.twist.linear;omega=msg.twist.twist.angular
++            sigma=sigma_from_covariance(msg.twist.covariance,(0,7,14))
++            self.motion=RoverMotion(capture,(v.x,v.y,v.z),sigma,omega.z,target_id,valid)
++            self.last_motion_stamp=stamp
++    def send_latest(self):
++        """Call on an observation worker, nominally20Hz; never resend cached frames.
++        Clock sync runs in M3Client's separate thread. Existing commander loop remains independent.
++        """
++        with self._lock:
++            if self.pad is None or self.motion is None:return None
++            key=(self.last_pad_stamp,self.last_motion_stamp)
++            if self.last_sent and (key[0]<=self.last_sent[0] or key[1]<=self.last_sent[1]):return None
++            if self.last_send_time is not None and self.clock()-self.last_send_time<.049:return None
++            result=self.client.send_observation(self.pad,self.motion)
++            self.last_sent=key;self.last_send_time=self.clock();return result
+diff --git a/tools/m3/host/shared_connection_example.py b/tools/m3/host/shared_connection_example.py
+new file mode 100644
+index 00000000..8e4f3aba
+--- /dev/null
++++ b/tools/m3/host/shared_connection_example.py
+@@ -0,0 +1,23 @@
++"""Integration skeleton; importing/running this file does not connect or fly.
++Existing mission code owns cf, camera observations and hover scheduling.
++"""
++from m3_client import M3Client
++from m3_protocol import Config
++
++def start_stationary_m3(existing_cf, *, sensor_z_body_m):
++    """Run on a mission worker, NOT inside the command timer callback."""
++    m3=M3Client(existing_cf)
++    m3.start(Config(stationary=True,pad_height_m=.26,pad_width_m=.30,pad_length_m=.30,
++                    sensor_z_body_m=sensor_z_body_m))
++    return m3
++
++def existing_hover_tick(existing_cf,vx,vy,yaw_rate,height_world):
++    """Existing command semantics retained. M3 does not call this for you."""
++    existing_cf.commander.send_hover_setpoint(vx,vy,yaw_rate,height_world)
++
++def observation_tick(m3,pad_observation,rover_motion):
++    return m3.send_observation(pad_observation,rover_motion)
++
++# Mission logic must decide approach/hold/descent/abort using its own position,
++# velocity, clearance and controller criteria. observations_ready is NOT a landing permit.
++# END can return EXIT while still over the pad: wait for BASE before resuming M1/M2.
+diff --git a/tools/m3/tests/bridge_stubs/FreeRTOS.h b/tools/m3/tests/bridge_stubs/FreeRTOS.h
+new file mode 100644
+index 00000000..b4f0f1bc
+--- /dev/null
++++ b/tools/m3/tests/bridge_stubs/FreeRTOS.h
+@@ -0,0 +1,7 @@
++#pragma once
++#include <stdint.h>
++#include <stddef.h>
++#define pdTRUE 1
++#define T2M(x) (x)
++typedef struct { unsigned count, head, size, capacity; unsigned char *storage; } StaticQueue_t;
++typedef StaticQueue_t *QueueHandle_t;
+diff --git a/tools/m3/tests/bridge_stubs/queue.h b/tools/m3/tests/bridge_stubs/queue.h
+new file mode 100644
+index 00000000..cd6dbeec
+--- /dev/null
++++ b/tools/m3/tests/bridge_stubs/queue.h
+@@ -0,0 +1,5 @@
++#pragma once
++#include "FreeRTOS.h"
++QueueHandle_t xQueueCreateStatic(unsigned,unsigned,uint8_t*,StaticQueue_t*);
++int xQueueSend(QueueHandle_t,const void*,unsigned);
++int xQueueReceive(QueueHandle_t,void*,unsigned);
+diff --git a/tools/m3/tests/bridge_stubs/task.h b/tools/m3/tests/bridge_stubs/task.h
+new file mode 100644
+index 00000000..e3101695
+--- /dev/null
++++ b/tools/m3/tests/bridge_stubs/task.h
+@@ -0,0 +1,3 @@
++#pragma once
++#include <stdint.h>
++uint32_t xTaskGetTickCount(void);
+diff --git a/tools/m3/tests/protocol_shim.c b/tools/m3/tests/protocol_shim.c
+new file mode 100644
+index 00000000..0c1472e0
+--- /dev/null
++++ b/tools/m3/tests/protocol_shim.c
+@@ -0,0 +1,10 @@
++#include "m3.h"
++#include <string.h>
++static m3State_t state;
++void shim_init(uint32_t now) { m3Init(&state,now); }
++int shim_packet(const uint8_t *data,int size,uint32_t now,uint8_t *out) {
++ uint8_t why=m3Receive(&state,data,(size_t)size,now);
++ uint32_t sid=0;uint16_t seq=0;
++ if(size>=14){memcpy(&sid,data+4,4);memcpy(&seq,data+8,2);}
++ m3Status(&state,now,sid,seq,why,out);return why;
++}
+diff --git a/tools/m3/tests/run_bridge.py b/tools/m3/tests/run_bridge.py
+new file mode 100644
+index 00000000..9cd2a07a
+--- /dev/null
++++ b/tools/m3/tests/run_bridge.py
+@@ -0,0 +1,10 @@
++from pathlib import Path
++import subprocess,tempfile
++root=Path(__file__).resolve().parents[3]
++with tempfile.TemporaryDirectory(prefix='m3-bridge-') as tmp:
++    exe=str(Path(tmp)/'test')
++    subprocess.run(['cc','-std=gnu11','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all',
++      '-I'+str(root/'tools/m3/tests/bridge_stubs'),'-I'+str(root/'src/modules/interface'),
++      str(root/'tools/m3/tests/test_bridge.c'),str(root/'src/modules/src/m3_bridge.c'),
++      str(root/'src/modules/src/m3_protocol.c'),'-lm','-o',exe],check=True)
++    subprocess.run([exe],check=True)
+diff --git a/tools/m3/tests/run_native.py b/tools/m3/tests/run_native.py
+new file mode 100644
+index 00000000..379dd7ed
+--- /dev/null
++++ b/tools/m3/tests/run_native.py
+@@ -0,0 +1,24 @@
++#!/usr/bin/env python3
++"""Compile and execute actual firmware Kalman/CMSIS with synthetic inputs."""
++from pathlib import Path
++import subprocess, tempfile
++root = Path(__file__).resolve().parents[3]
++includes = ['tools/tof_guard/tests/stubs','src/modules/interface','src/modules/interface/kalman_core',
++ 'src/hal/interface','src/utils/interface/lighthouse','src/utils/interface','src/platform/interface',
++ 'src/config','src/drivers/interface','build/include/generated',
++ 'vendor/CMSIS/CMSIS/DSP/Include','vendor/CMSIS/CMSIS/Core/Include']
++base = ['cc','-std=gnu11','-O1','-g','-DUNIT_TEST_MODE','-fno-strict-aliasing',
++        '-Wno-pointer-to-int-cast','-fsanitize=undefined','-fno-sanitize-recover=all']
++base += ['-I'+str(root/p) for p in includes]
++paths = ['tools/m3/tests/test_m3.c','src/modules/src/m3_protocol.c','src/modules/src/kalman_core/m3_fusion.c','src/modules/src/kalman_core/tof_guard.c',
++ 'src/modules/src/kalman_core/mm_tof.c','src/modules/src/kalman_core/mm_flow.c',
++ 'src/modules/src/kalman_core/kalman_core.c','src/utils/src/num.c']
++cmsis = root/'vendor/CMSIS/CMSIS/DSP/Source'
++for family,names in {'BasicMathFunctions':['add','dot_prod','scale','sub'],
++ 'MatrixFunctions':['mat_mult','mat_scale','mat_trans'],'FastMathFunctions':['cos','sin']}.items():
++ paths += [str(cmsis/family/('arm_'+n+'_f32.c')) for n in names]
++paths += [str(cmsis/'CommonTables/arm_common_tables.c')]
++with tempfile.TemporaryDirectory(prefix='m3-native-test-') as temp:
++ binary = str(Path(temp)/'test')
++ subprocess.run(base+[str(root/p) for p in paths]+['-lm','-o',binary],check=True)
++ subprocess.run([binary],check=True)
+diff --git a/tools/m3/tests/test_bridge.c b/tools/m3/tests/test_bridge.c
+new file mode 100644
+index 00000000..3e1b46f5
+--- /dev/null
++++ b/tools/m3/tests/test_bridge.c
+@@ -0,0 +1,28 @@
++#include "m3_bridge.h"
++#include "queue.h"
++#include <assert.h>
++#include <string.h>
++#include <stdio.h>
++static unsigned now=1000,sends,receives;
++uint32_t xTaskGetTickCount(void){return now;}
++QueueHandle_t xQueueCreateStatic(unsigned n,unsigned size,uint8_t *buffer,StaticQueue_t *q){*q=(StaticQueue_t){.size=size,.capacity=n,.storage=buffer};return q;}
++int xQueueSend(QueueHandle_t q,const void*p,unsigned wait){assert(!wait);if(q->count==q->capacity)return 0;memcpy(q->storage+((q->head+q->count)%q->capacity)*q->size,p,q->size);q->count++;return 1;}
++int xQueueReceive(QueueHandle_t q,void*p,unsigned wait){assert(!wait);if(!q->count)return 0;memcpy(p,q->storage+q->head*q->size,q->size);q->head=(q->head+1)%q->capacity;q->count--;receives++;return 1;}
++int crtpSendPacket(CRTPPacket *p){assert(p->port==CRTP_PORT_PLATFORM&&p->channel==2&&p->size==30);sends++;return 0;}
++int main(void){
++ m3BridgeInit();m3BridgeReset(now);CRTPPacket p={.size=14};
++ assert(!m3BridgeIncoming(&p));p.data[0]=M3_MAGIC;p.data[1]=M3_VERSION;p.data[2]=M3_SYNC;p.data[4]=1;
++ for(int i=0;i<8;i++)assert(m3BridgeIncoming(&p));
++ m3State_t *s=m3BridgePoll(now);assert(receives==4&&s->challenge==1&&sends==1);
++ m3BridgePoll(now);assert(receives==8&&sends==1);
++ puts("PASS: foreign app passthrough, at most four dequeues per loop, nonblocking and rate limited reply");
++ for(int i=0;i<9;i++)assert(m3BridgeIncoming(&p));
++ s->active=true;s->risk=true;s->session=1;unsigned before=receives;m3BridgePoll(now);
++ assert(receives-before==8&&!s->active&&s->risk&&s->reason==M3_OVERFLOW);
++ puts("PASS: queue overflow bounded drain and exposed surface quarantine");
++ m3BridgeIncoming(&p);now+=101;unsigned rejected=s->rejected;m3BridgePoll(now);assert(s->rejected==rejected+1);
++ puts("PASS: queued stale packet rejected");
++ m3BridgeReset(now);assert(s->resetLocked&&!s->active);
++ puts("PASS: estimator reset preserves exposure lock");
++ return 0;
++}
+diff --git a/tools/m3/tests/test_host.py b/tools/m3/tests/test_host.py
+new file mode 100644
+index 00000000..27bd92a7
+--- /dev/null
++++ b/tools/m3/tests/test_host.py
+@@ -0,0 +1,153 @@
++#!/usr/bin/env python3
++"""Python packets/client run against the ACTUAL firmware C parser through ctypes."""
++from pathlib import Path
++import ctypes,dataclasses,json,struct,subprocess,sys,tempfile,time,unittest
++from types import SimpleNamespace
++ROOT=Path(__file__).resolve().parents[3]
++sys.path.insert(0,str(ROOT/'tools/m3/host'))
++from m3_protocol import *
++from m3_client import M3Client,M3Error
++
++class Clock:
++    def __init__(self): self.now=1.0
++    def __call__(self): return self.now
++    def advance(self,n): self.now+=n
++class Callbacks:
++    def __init__(self): self.callbacks=[]
++    def add_callback(self,f): self.callbacks.append(f)
++    def remove_callback(self,f): self.callbacks.remove(f)
++    def emit(self,x):
++        for f in self.callbacks[:]: f(x)
++class Tests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.temp=tempfile.TemporaryDirectory(prefix='m3-python-c-')
++        so=str(Path(cls.temp.name)/'protocol.so')
++        subprocess.run(['cc','-shared','-fPIC','-O1','-Wall','-Wextra','-Werror',
++          '-I'+str(ROOT/'src/modules/interface'),str(ROOT/'src/modules/src/m3_protocol.c'),
++          str(ROOT/'tools/m3/tests/protocol_shim.c'),'-lm','-o',so],check=True)
++        cls.lib=ctypes.CDLL(so)
++        cls.lib.shim_init.argtypes=[ctypes.c_uint32]
++        cls.lib.shim_packet.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_uint32,ctypes.c_void_p]
++    @classmethod
++    def tearDownClass(cls):cls.temp.cleanup()
++    def setUp(self):
++        self.clock=Clock();self.lib.shim_init(1000);self.sent=[]
++        self.callbacks=Callbacks();self.commander_calls=[]
++        self.cf=SimpleNamespace(appchannel=SimpleNamespace(packet_received=self.callbacks,send_packet=self.send),
++          commander=SimpleNamespace(send_hover_setpoint=lambda *a:self.commander_calls.append(a)))
++        self.client=M3Client(self.cf,clock=self.clock)
++        self.addCleanup(self.cleanup)
++    def cleanup(self):
++        self.client._stop.set()
++        if self.client._thread:self.client._thread.join(timeout=2)
++        self.client._active=False;self.client.close()
++    def feed(self,packet):
++        out=ctypes.create_string_buffer(30)
++        rc=self.lib.shim_packet(packet,len(packet),round(self.clock()*1000),out)
++        return rc,decode_status(out.raw)
++    def send(self,packet):
++        self.sent.append(bytes(packet));_,status=self.feed(bytes(packet))
++        # Transport emulator: status also emitted for observations, standing in for periodic10Hz.
++        data=HEADER.pack(MAGIC,VERSION,Kind.STATUS,status.reason,status.session_echo,status.sequence_echo,status.firmware_ms)
++        data+=struct.pack('<BBHHHHHHH',status.surface,status.flags,status.pad_sequence,status.motion_sequence,
++          status.tof_age_ms,status.flow_age_ms,status.tof_count,status.flow_count,status.rejected)
++        self.callbacks.emit(data)
++    def obs(self,**kw):
++        return PadObservation(self.clock(),(0,0,-.25),.005,**kw),RoverMotion(self.clock(),(0,0,0),.01)
++    def test_reordered_status_does_not_refresh_or_replace(self):
++        self.client.sync();old=self.client.status;received=self.client.status_received_at
++        self.clock.advance(.05)
++        packet=HEADER.pack(MAGIC,VERSION,Kind.STATUS,Reason.OK,self.client.session,65535,old.firmware_ms-1)
++        packet+=struct.pack('<BBHHHHHHH',Surface.LOCKED,64,0,0,0,0,0,0,0)
++        self.client._receive(packet)
++        self.assertEqual(self.client.status,old);self.assertEqual(self.client.status_received_at,received)
++    def test_wire_motion_boundary_matches_host(self):
++        self.client.start(Config(stationary=False));p,m=self.obs()
++        self.client.send_observation(p,dataclasses.replace(m,velocity_world_mps=(2,-2,.03),yaw_rate_radps=.01))
++        self.assertTrue(self.client.latest_status().flags&4)
++    def test_stationary_wire_boundary_matches_host(self):
++        self.client.start(Config(stationary=True));p,m=self.obs()
++        self.client.send_observation(p,dataclasses.replace(m,velocity_world_mps=(.01,-.01,.01)))
++        self.assertTrue(self.client.latest_status().flags&4)
++    def test_wire_roundtrip_real_C(self):
++        self.client.start(Config(stationary=True));self.clock.advance(.05)
++        pad,motion=self.obs();a,b=self.client.send_observation(pad,motion)
++        status=self.client.latest_status();self.assertTrue(status.active);self.assertTrue(status.flags&4)
++        self.assertEqual((status.pad_sequence,status.motion_sequence),(a,b))
++        self.assertTrue(all(len(p) in(14,30) for p in self.sent))
++        self.assertEqual(self.sent[-2][14:20],struct.pack('<hhh',0,0,-250))
++    def test_existing_hover_connection_unchanged(self):
++        self.client.start(Config(stationary=True))
++        for _ in range(3):
++            self.clock.advance(.05);self.cf.commander.send_hover_setpoint(.1,0,0,.51)
++            self.client.send_observation(*self.obs())
++        self.assertEqual(self.commander_calls,[(.1,0,0,.51)]*3)
++        self.assertTrue(all(p[0]==MAGIC for p in self.sent))
++    def test_missing_motion_not_stationary(self):
++        self.client.start(Config(stationary=True));p,_=self.obs()
++        stamp,unc=self.client._stamp(self.clock());packet=p.encode(self.client.session,100,stamp,unc)
++        self.send(packet);self.assertFalse(self.client.latest_status().flags&4)
++    def test_stationary_rejects_nonzero(self):
++        self.client.start(Config(stationary=True));p,m=self.obs()
++        with self.assertRaises(M3Error):self.client.send_observation(p,dataclasses.replace(m,velocity_world_mps=(.5,0,0)))
++    def test_moving_supported_straight_translation(self):
++        self.client.start(Config(stationary=False));p,m=self.obs()
++        self.client.send_observation(p,dataclasses.replace(m,velocity_world_mps=(.5,.1,0)))
++        self.assertTrue(self.client.latest_status().flags&4)
++    def test_atomic_validation_no_half_packet(self):
++        self.client.start(Config(stationary=False));p,m=self.obs();before=len(self.sent)
++        with self.assertRaises(ValueError):self.client.send_observation(p,dataclasses.replace(m,yaw_rate_radps=.5))
++        self.assertEqual(len(self.sent),before)
++    def test_stale_capture_refused_without_restamping(self):
++        self.client.start(Config(stationary=True));p,m=self.obs();self.clock.advance(.11)
++        with self.assertRaises(M3Error):self.client.send_observation(p,m)
++    def test_future_capture_refused(self):
++        self.client.start(Config(stationary=True));p,m=self.obs()
++        with self.assertRaises(M3Error):self.client.send_observation(dataclasses.replace(p,captured_monotonic_s=self.clock()+.02),m)
++    def test_pair_skew_rejected(self):
++        self.client.start(Config(stationary=True));p,m=self.obs()
++        with self.assertRaises(M3Error):self.client.send_observation(dataclasses.replace(p,captured_monotonic_s=self.clock()-.06),m)
++    def test_duplicate_capture_refused(self):
++        self.client.start(Config(stationary=True));p,m=self.obs();self.client.send_observation(p,m)
++        with self.assertRaises(M3Error):self.client.send_observation(p,m)
++    def test_lease_is_not_refreshed_by_queries(self):
++        self.client.start(Config(stationary=True));self.clock.advance(.6)
++        _,s=self.feed(header(Kind.QUERY,self.client.session,100))
++        self.assertFalse(s.active)
++    def test_end_and_retired_session(self):
++        self.client.start(Config(stationary=True));s=self.client.end();self.assertFalse(s.active)
++        with self.assertRaises(M3Error):self.client.sync()
++    def test_clock_uncertainty_and_wrap(self):
++        self.client.start(Config(stationary=True))
++        self.client._offset=0xffffffff-1000
++        stamp,unc=self.client._stamp(self.clock());self.assertEqual(stamp,0xffffffff)
++        self.clock.advance(.002);stamp,_=self.client._stamp(self.clock());self.assertEqual(stamp,1)
++    def test_expired_clock_refused(self):
++        self.client.start(Config(stationary=True));self.clock.advance(2.01)
++        with self.assertRaises(M3Error):self.client._stamp(self.clock())
++    def test_nan_and_range_rejected(self):
++        with self.assertRaises(ValueError):Config(True,pad_height_m=float('nan')).encode(1,0,1000)
++        with self.assertRaises(ValueError):PadObservation(1,(float('inf'),0,0),.01).encode(1,0,1000,2)
++        with self.assertRaises(ValueError):RoverMotion(1,(0,0,.5),.01).encode(1,0,1000,2)
++    def test_invalid_flag_clears_readiness(self):
++        self.client.start(Config(stationary=True));self.client.send_observation(*self.obs());self.clock.advance(.05)
++        p,m=self.obs();self.client.send_observation(dataclasses.replace(p,valid=False),m)
++        self.assertFalse(self.client.latest_status().flags&4)
++    def test_status_not_landing_permission(self):
++        self.client.start(Config(stationary=True));self.client.send_observation(*self.obs())
++        self.assertFalse(self.client.latest_status().observations_ready) # parser acceptance != fusion
++    def test_bad_status_ignored(self):
++        for payload in (b'',bytes(30),bytes([MAGIC,1,128])+bytes(27)):
++            self.callbacks.emit(payload)
++        self.assertIsNone(self.client.status)
++    def test_rejected_target_does_not_renew_lease(self):
++        self.client.start(Config(stationary=True));self.clock.advance(.1)
++        p,_=self.obs(target_id=2);stamp,unc=self.client._stamp(self.clock())
++        rc,_=self.feed(p.encode(self.client.session,100,stamp,unc));self.assertEqual(rc,Reason.BAD_VALUE)
++    def test_sync_rtt_limit(self):
++        original=self.cf.appchannel.send_packet
++        def slow(p):self.clock.advance(.06);original(p)
++        self.cf.appchannel.send_packet=slow
++        with self.assertRaises(M3Error):self.client.sync()
++if __name__=='__main__':unittest.main(verbosity=2)
+diff --git a/tools/m3/tests/test_m3.c b/tools/m3/tests/test_m3.c
+new file mode 100644
+index 00000000..69fadb4d
+--- /dev/null
++++ b/tools/m3/tests/test_m3.c
+@@ -0,0 +1,108 @@
++#include <assert.h>
++#include <math.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "m3_fusion.h"
++#include "mm_tof.h"
++#include "mm_flow.h"
++#include "kalman_core_params_defaults.h"
++uint32_t testTick;
++void assertFail(char *exp,char *file,int line){fprintf(stderr,"ASSERT %s:%d %s\n",file,line,exp);abort();}
++static m3State_t s; static kalmanCoreData_t c;
++static kalmanCoreParams_t params={KALMAN_CORE_DEFAULT_PARAMS_INIT};
++static tofGuard_t guard;static uint16_t seq;static int count;
++#define CHECK(x) do{puts("PASS: " x);count++;}while(0)
++static void w16(uint8_t*p,uint16_t v){p[0]=v;p[1]=v>>8;}
++static void w32(uint8_t*p,uint32_t v){w16(p,v);w16(p+2,v>>16);}
++static void wf(uint8_t*p,float f){uint32_t v;memcpy(&v,&f,4);w32(p,v);}
++static void packet(uint8_t*p,int type,int flags){memset(p,0,30);p[0]=M3_MAGIC;p[1]=1;p[2]=type;p[3]=flags;w32(p+4,123);w16(p+8,seq++);w32(p+10,testTick);}
++static void init(void){testTick=1000;seq=0;m3Init(&s,testTick);tofGuardReset(&guard,testTick);kalmanCoreInit(&c,&params,testTick);c.S[KC_STATE_Z]=.51f;memset(c.P,0,sizeof(c.P));for(int i=0;i<KC_STATE_DIM;i++)c.P[i][i]=.0001f;}
++static void startPacket(uint8_t*p,bool stationary){packet(p,M3_START,stationary);wf(p+14,.26f);w16(p+18,300);w16(p+20,300);w16(p+22,10);w16(p+24,1);w16(p+26,0);w16(p+28,20);}
++static void start(bool stationary){uint8_t p[30];packet(p,M3_SYNC,0);assert(m3Receive(&s,p,14,testTick)==M3_OK);startPacket(p,stationary);assert(m3Receive(&s,p,30,testTick)==M3_OK);}
++static void observe(float x,float y,float h,float vx,float vy){uint8_t p[30];packet(p,M3_PAD,1);w16(p+14,(int16_t)roundf(x*1000));w16(p+16,(int16_t)roundf(y*1000));w16(p+18,(int16_t)roundf(-h*1000));w16(p+20,5);w16(p+26,1);w16(p+28,2);assert(m3Receive(&s,p,30,testTick)==M3_OK);packet(p,M3_MOTION,1);w16(p+14,(int16_t)roundf(vx*1000));w16(p+16,(int16_t)roundf(vy*1000));w16(p+22,10);w16(p+24,1);w16(p+26,2);assert(m3Receive(&s,p,30,testTick)==M3_OK);}
++static int tof(float d){testTick+=25;tofMeasurement_t t={.timestamp=testTick,.distance=d,.stdDev=.01f};return m3UpdateTof(&s,&c,&t,&guard,testTick);}
++static int flow(float x,float y){testTick+=10;flowMeasurement_t f={.timestamp=testTick,.dpixelx=x,.dpixely=y,.dt=.01f,.stdDevX=2,.stdDevY=2,.m3Valid=true};Axis3f gyro={0};return m3UpdateFlow(&s,&c,&f,&gyro,testTick);}
++static void onpad(bool stationary,float vx){init();start(stationary);observe(0,0,.25f,vx,0);assert(tof(.25f)==M3_BLOCK);assert(tof(.25f)==M3_BLOCK);assert(tof(.25f)==M3_USED);}
++int main(void){setvbuf(stdout,NULL,_IONBF,0);uint8_t p[30];float saved[KC_STATE_DIM],P[KC_STATE_DIM][KC_STATE_DIM];
++ init();kalmanCoreData_t original;kalmanCoreInit(&original,&params,testTick);original.S[KC_STATE_Z]=c.S[KC_STATE_Z];memcpy(original.P,c.P,sizeof(c.P));tofGuard_t oldGuard;tofGuardReset(&oldGuard,testTick);
++ for(int i=0;i<40;i++){testTick+=25;tofMeasurement_t t={.timestamp=testTick,.distance=i<12?.51f:.25f,.stdDev=.01f};assert(m3UpdateTof(&s,&c,&t,&guard,testTick)==M3_BYPASS);kalmanCoreUpdateWithTofGuarded(&c,&t,&guard,testTick,true);kalmanCoreUpdateWithTofGuarded(&original,&t,&oldGuard,testTick,true);flowMeasurement_t f={.timestamp=testTick,.dt=.01f,.stdDevX=2,.stdDevY=2,.dpixelx=.01f,.dpixely=-.02f};Axis3f gyro={0};assert(m3UpdateFlow(&s,&c,&f,&gyro,testTick)==M3_BYPASS);kalmanCoreUpdateWithFlow(&c,&f,&gyro);kalmanCoreUpdateWithFlow(&original,&f,&gyro);assert(!memcmp(c.S,original.S,sizeof(c.S)));assert(!memcmp(c.P,original.P,sizeof(c.P)));}
++ CHECK("M1/M2 bypass preserves v2 guard and Flow S/P bit-for-bit");
++ init();startPacket(p,true);assert(m3Receive(&s,p,30,testTick)==M3_BAD_SESSION);assert(!s.active);
++ CHECK("START requires explicit challenge; observations never activate M3");
++ init();start(true);startPacket(p,true);w16(p+8,s.controlSeq);assert(m3Receive(&s,p,30,testTick)==M3_OK);wf(p+14,.5f);assert(m3Receive(&s,p,30,testTick)==M3_BAD_PACKET);assert(s.height==.26f);
++ CHECK("exact START retry idempotent; altered retry rejected");
++ init();start(true);packet(p,M3_SYNC,0);w32(p+4,999);assert(m3Receive(&s,p,14,testTick)==M3_BUSY);
++ CHECK("another session cannot steal active mission");
++ init();start(true);observe(0,0,.25f,0,0);packet(p,M3_PAD,1);w16(p+26,99);assert(m3Receive(&s,p,30,testTick)==M3_OLD);testTick++;w32(p+10,testTick);assert(m3Receive(&s,p,30,testTick)==M3_BAD_VALUE);assert(!s.pad.valid);
++ CHECK("wrong target/invalid observation rejected");
++ init();start(true);packet(p,M3_MOTION,1);w16(p+14,500);w16(p+22,10);w16(p+24,1);assert(m3Receive(&s,p,30,testTick)==M3_UNSUPPORTED);
++ CHECK("stationary session rejects moving rover input");
++ init();start(false);packet(p,M3_MOTION,1);w16(p+20,100);w16(p+22,10);w16(p+24,1);assert(m3Receive(&s,p,30,testTick)==M3_UNSUPPORTED);
++ CHECK("unsupported rover turning fails closed");
++ onpad(true,0);assert(fabsf(c.S[KC_STATE_Z]-.51f)<1e-6);assert(s.risk&&s.tofCount==1);assert(flow(0,0)==M3_USED);
++ CHECK("pad ToF preserves world Z and centered static pad enables Flow");
++ onpad(false,.5f);c.S[KC_STATE_PX]=.5f;memcpy(saved,c.S,sizeof saved);assert(flow(0,0)==M3_USED);assert(!memcmp(saved,c.S,sizeof saved));
++ CHECK("equal drone/rover speed .5m/s with zero flow retains world .5m/s");
++ onpad(false,.5f);c.R[0][0]=0;c.R[0][1]=-1;c.R[1][0]=1;c.R[1][1]=0;c.S[KC_STATE_PY]=-.5f;memcpy(saved,c.S,sizeof saved);assert(flow(0,0)==M3_USED);assert(!memcmp(saved,c.S,sizeof saved));
++ CHECK("world rover velocity transforms into rotated body axes");
++ onpad(false,0);c.S[KC_STATE_PX]=.5f;testTick++;observe(0,0,.25f,0,0);float nx=.01f*35/.71674f*(.5f/.25f);assert(flow(nx/.1f,0)==M3_USED);assert(fabsf(c.S[KC_STATE_PX]-.5f)<1e-6);
++ CHECK("Flow uses actual .25m pad distance rather than world .51m");
++ onpad(true,0);memcpy(saved,c.S,sizeof saved);memcpy(P,c.P,sizeof P);assert(flow(1000,1000)==M3_BLOCK);assert(!memcmp(saved,c.S,sizeof saved)&&!memcmp(P,c.P,sizeof P));
++ CHECK("both Flow outliers rejected before any S/P mutation");
++ init();start(true);observe(.13f,0,.25f,0,0);assert(tof(.25f)==M3_BLOCK);assert(flow(0,0)==M3_BLOCK);assert(s.risk);
++ CHECK("mixed pad-edge footprint blocks both incompatible surface models");
++ init();start(true);c.S[KC_STATE_Z]=.66f;observe(0,0,.4f,0,0);assert(tof(.4f)==M3_BLOCK);assert(tof(.4f)==M3_BLOCK);assert(tof(.4f)==M3_USED);assert(flow(0,0)==M3_BLOCK);
++ CHECK("ToF pad confirmation alone does not enable wide-footprint Flow");
++ init();start(true);c.S[KC_STATE_Z]=.31f;observe(0,0,.05f,0,0);assert(tof(.05f)==M3_BLOCK);assert(tof(.05f)==M3_BLOCK);assert(tof(.05f)==M3_USED);assert(flow(0,0)==M3_BLOCK);
++ CHECK("near-pad5cm ToF remains usable but optical Flow below12cm is blocked");
++ onpad(true,0);testTick+=160;m3FusionTick(&s,&c,testTick);memcpy(saved,c.S,sizeof saved);assert(tof(.25f)==M3_BLOCK);assert(flow(0,0)==M3_BLOCK);assert(!memcmp(saved,c.S,sizeof saved));
++ CHECK("stale observations cannot silently restore stationary-floor fusion");
++ onpad(true,0);testTick+=501;m3Tick(&s,testTick);assert(!s.active&&s.risk&&s.reason==M3_EXPIRED);assert(tof(.25f)==M3_BLOCK);
++ CHECK("lease expiry retains exposed-surface quarantine");
++ onpad(true,0);packet(p,M3_END,0);assert(m3Receive(&s,p,14,testTick)==M3_OK);assert(!s.active&&s.risk);assert(tof(.25f)==M3_BLOCK);for(int i=0;i<4;i++)assert(tof(.51f)==M3_BLOCK);assert(tof(.51f)==M3_BYPASS);assert(!s.risk&&s.surface==M3_BASE);
++ CHECK("END on-pad quarantines; five floor-consistent samples release");
++ onpad(true,0);m3Reset(&s,testTick);assert(s.resetLocked&&s.risk&&!s.active);assert(tof(.25f)==M3_BLOCK);assert(flow(0,0)==M3_BLOCK);
++ CHECK("EKF reset while exposed locks instead of relabeling pad as floor");
++ init();start(true);observe(1,0,.25f,0,0);assert(tof(.51f)==M3_BYPASS);assert(flow(0,0)==M3_BYPASS);packet(p,M3_END,0);assert(m3Receive(&s,p,14,testTick)==M3_OK);assert(!s.risk&&s.surface==M3_BASE);
++ CHECK("known far-from-pad observations preserve v2 behavior and clean exit");
++ init();start(false);observe(0,0,.25f,0,0);m3FusionTick(&s,&c,testTick);testTick+=50;observe(-.01f,0,.25f,0,0);c.P[KC_STATE_PX][KC_STATE_PX]=.1f;m3FusionTick(&s,&c,testTick);assert(s.visionUsed&&c.S[KC_STATE_PX]>.1f);uint32_t last=s.lastVisionEnd;testTick+=50;observe(-.02f,0,.25f,0,0);m3FusionTick(&s,&c,testTick);assert(s.lastVisionEnd==last);testTick+=50;observe(-.03f,0,.25f,0,0);m3FusionTick(&s,&c,testTick);assert(s.lastVisionEnd!=last);
++ CHECK("camera-derived XY velocity uses nonoverlapping observation pairs");
++ onpad(true,0);assert(flow(0,0)==M3_USED);testTick++;observe(0,0,.25f,0,0);m3FusionTick(&s,&c,testTick);assert(!s.visionUsed);testTick+=50;observe(0,0,.25f,0,0);m3FusionTick(&s,&c,testTick);assert(!s.visionUsed);
++ CHECK("recent accepted Flow suppresses simultaneous camera velocity updates");
++ init();start(true);observe(0,0,.25f,0,0);packet(p,M3_PAD,1);w32(p+10,testTick-200);assert(m3Receive(&s,p,30,testTick)==M3_OLD);packet(p,M3_MOTION,1);w32(p+10,testTick+100);assert(m3Receive(&s,p,30,testTick)==M3_OLD);
++ CHECK("future and delayed external timestamps rejected");
++ init();start(true);observe(0,0,.25f,0,0);uint16_t ps=s.pad.seq;packet(p,M3_PAD,1);w16(p+8,ps);testTick++;w32(p+10,testTick);assert(m3Receive(&s,p,30,testTick)==M3_OLD);
++ CHECK("duplicate/reordered observation sequence rejected");
++ init();testTick=UINT32_MAX-100;m3Init(&s,testTick);start(true);observe(0,0,.25f,0,0);testTick+=125;assert(m3InputsFresh(&s,testTick));testTick+=50;assert(!m3InputsFresh(&s,testTick));
++ CHECK("timestamp wrap preserves freshness");
++ init();start(true);observe(0,0,.25f,0,0);s.pad.seq=65534;s.pendingPad.seq=65534;s.motion.seq=65534;s.pendingMotion.seq=65534;seq=0;testTick+=50;observe(0,0,.25f,0,0);assert(s.pad.seq==0);
++ CHECK("sequence wrap accepted");
++ init();start(true);uint32_t lease=s.leaseMs;for(int i=0;i<5;i++){testTick+=90;packet(p,M3_QUERY,0);assert(m3Receive(&s,p,14,testTick)==M3_OK);}assert(s.leaseMs==lease);testTick+=100;m3Tick(&s,testTick);assert(!s.active);
++ CHECK("queries do not keep observation lease alive");
++ init();for(int n=0;n<=30;n++){memset(p,0xff,30);assert(m3Receive(&s,p,n,testTick)!=M3_OK);}assert(!s.active&&!s.risk);
++ CHECK("malformed lengths fail closed");
++ init();uint32_t rng=42;for(int j=0;j<10000;j++){for(int i=0;i<30;i++){rng=rng*1664525+1013904223;p[i]=rng>>24;}m3Receive(&s,p,j%31,testTick);}assert(!s.active&&!s.risk);
++ CHECK("10000 malformed frames do not activate M3");
++ onpad(true,0);uint16_t committed=s.pad.seq;uint32_t oldLease=s.leaseMs;
++ testTick++;packet(p,M3_PAD,1);w16(p+18,(uint16_t)-250);w16(p+20,5);w16(p+26,1);w16(p+28,2);
++ assert(m3Receive(&s,p,30,testTick)==M3_OK);assert(s.pad.seq==committed&&s.leaseMs==oldLease&&s.padCount==3);
++ CHECK("partial new pair preserves committed observation and confirmation without lease renewal");
++ testTick++;packet(p,M3_PAD,1);w16(p+26,99);assert(m3Receive(&s,p,30,testTick)==M3_BAD_VALUE);
++ packet(p,M3_MOTION,1);w16(p+22,10);w16(p+24,1);w16(p+26,2);assert(m3Receive(&s,p,30,testTick)==M3_OK);
++ assert(!s.pad.valid&&s.pad.seq==committed&&s.leaseMs==oldLease);
++ CHECK("invalid new PAD cannot resurrect earlier uncommitted observation");
++ onpad(true,0);testTick++;packet(p,M3_MOTION,1);w16(p+22,10);w16(p+24,1);w16(p+26,2);assert(m3Receive(&s,p,30,testTick)==M3_OK);
++ testTick++;packet(p,M3_MOTION,1);w16(p+20,500);w16(p+22,10);w16(p+24,1);assert(m3Receive(&s,p,30,testTick)==M3_UNSUPPORTED);
++ packet(p,M3_PAD,1);w16(p+18,(uint16_t)-250);w16(p+20,5);w16(p+26,1);w16(p+28,2);assert(m3Receive(&s,p,30,testTick)==M3_OK);assert(!s.motion.valid);
++ CHECK("invalid new MOTION cannot resurrect earlier uncommitted velocity");
++ init();start(true);assert(flow(0,0)==M3_BLOCK);
++ CHECK("M3 without usable surface observations never uses floor Flow");
++ onpad(true,0);flowMeasurement_t low={.timestamp=testTick,.dt=.01f,.stdDevX=2,.stdDevY=2,.m3Valid=false};Axis3f zero={0};
++ assert(m3UpdateFlow(&s,&c,&low,&zero,testTick)==M3_BLOCK);
++ CHECK("poor quality PMW3901 input blocked in M3");
++ onpad(true,0);c.R[2][2]=.9f;assert(tof(.25f)==M3_BLOCK);assert(flow(0,0)==M3_BLOCK);
++ CHECK("excessive drone tilt blocks horizontal pad approximation");
++ printf("PASS: %d M3 native scenarios\n",count);
++}
+diff --git a/tools/m3/tests/test_ros.py b/tools/m3/tests/test_ros.py
+new file mode 100644
+index 00000000..f7f97ad2
+--- /dev/null
++++ b/tools/m3/tests/test_ros.py
+@@ -0,0 +1,52 @@
++"""ROS-shaped messages: no ROS daemon, radio, motors or network required."""
++import sys, unittest
++from pathlib import Path
++from types import SimpleNamespace as N
++sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'host'))
++from m3_ros_adapter import ROSObservationAdapter,RosClockMapper,M3Error
++class Clock:
++    now=10.
++    def __call__(self):return self.now
++class Tests(unittest.TestCase):
++    def setUp(self):
++        self.clock=Clock();self.calls=[]
++        self.adapter=ROSObservationAdapter(N(send_observation=lambda *a:self.calls.append(a)),clock=self.clock)
++    def msg(self,sec=10):
++        h=N(frame_id='cf_world',stamp=N(sec=sec,nanosec=0));cov=[0.]*36
++        for i in (0,7,14):cov[i]=.0001
++        return N(header=h,child_frame_id='cf_world',
++                 pose=N(pose=N(position=N(x=0,y=0,z=-.25),orientation=N(x=0,y=0,z=0,w=1)),covariance=cov[:]),
++                 twist=N(twist=N(linear=N(x=0,y=0,z=0),angular=N(z=0)),covariance=cov[:]))
++    def test_shared_client_single_fresh_pair(self):
++        m=self.msg();self.adapter.on_pad(m,10_000_000_000,target_id=1)
++        self.adapter.on_rover(m,10_000_000_000,target_id=1)
++        self.adapter.send_latest();self.adapter.send_latest()
++        self.assertEqual(len(self.calls),1);self.assertEqual(self.calls[0][0].relative_world_m,(0,0,-.25))
++    def test_no_pair_no_send(self):
++        self.adapter.on_pad(self.msg(),10_000_000_000,target_id=1);self.adapter.send_latest();self.assertFalse(self.calls)
++    def test_body_twist_rejected(self):
++        m=self.msg();m.child_frame_id='base_link'
++        with self.assertRaises(M3Error):self.adapter.on_rover(m,10_000_000_000,target_id=1)
++    def test_camera_frame_rejected(self):
++        m=self.msg();m.header.frame_id='camera'
++        with self.assertRaises(M3Error):self.adapter.on_pad(m,10_000_000_000,target_id=1)
++    def test_covariance_unknown_rejected(self):
++        m=self.msg();m.pose.covariance[7]=0
++        with self.assertRaises(M3Error):self.adapter.on_pad(m,10_000_000_000,target_id=1)
++    def test_quaternion_rejected(self):
++        m=self.msg();m.pose.pose.orientation.w=0
++        with self.assertRaises(M3Error):self.adapter.on_pad(m,10_000_000_000,target_id=1)
++    def test_duplicate_stamp(self):
++        m=self.msg();self.adapter.on_pad(m,10_000_000_000,target_id=1)
++        with self.assertRaises(M3Error):self.adapter.on_pad(m,10_000_000_000,target_id=1)
++    def test_ros_capture_age_preserved(self):
++        m=self.msg();self.adapter.on_pad(m,10_050_000_000,target_id=1)
++        self.assertAlmostEqual(self.adapter.pad.captured_monotonic_s,9.95)
++    def test_stale_and_zero(self):
++        for stamp in (0,9_000_000_000):
++            with self.assertRaises(M3Error):RosClockMapper(self.clock).capture_time(stamp,10_000_000_000)
++    def test_clock_jump_latches_failure(self):
++        mapper=RosClockMapper(self.clock);mapper.capture_time(10_000_000_000,10_000_000_000)
++        with self.assertRaises(M3Error):mapper.capture_time(11_000_000_000,11_000_000_000)
++        with self.assertRaises(M3Error):mapper.capture_time(10_000_000_000,10_000_000_000)
++if __name__=='__main__':unittest.main()
+diff --git a/tools/m3/tests/validate_compatibility.py b/tools/m3/tests/validate_compatibility.py
+new file mode 100644
+index 00000000..bb7a386e
+--- /dev/null
++++ b/tools/m3/tests/validate_compatibility.py
+@@ -0,0 +1,34 @@
++#!/usr/bin/env python3
++"""Compare v2 source snapshot and linked log/parameter interface; no radio access."""
++from pathlib import Path
++import hashlib,json,sys
++root=Path(__file__).resolve().parents[3];candidate=root.parent
++sys.path.insert(0,str(root/'tools/verify'))
++from elf_sanity import ElfFile,check_structs
++allowed={'bindings/setup.py','src/modules/src/Kbuild','src/modules/src/platformservice.c',
++'src/modules/src/kalman_core/mm_flow.c','src/modules/src/kalman_core/Kbuild',
++'src/modules/src/estimator/estimator_kalman.c','src/modules/interface/stabilizer_types.h',
++'src/modules/interface/kalman_core/mm_flow.h','src/deck/drivers/src/flowdeck_v1v2.c'}
++snapshot=json.loads((candidate/'reference/baseline_v2-source-hashes.json').read_text())
++changed=[]
++for name,digest in snapshot.items():
++    p=root/name
++    assert p.is_file(),name
++    if hashlib.sha256(p.read_bytes()).hexdigest()!=digest:
++        assert name in allowed, name
++        changed.append(name)
++# Original floor Flow function, log/parameter declarations preserved byte-for-byte.
++old_flow=(candidate.parent/'baseline/firmware/src/modules/src/kalman_core/mm_flow.c').read_bytes()
++assert (root/'src/modules/src/kalman_core/mm_flow.c').read_bytes().startswith(old_flow)
++result={'changed_baseline_files':sorted(changed),'baseline_files_checked':len(snapshot)}
++for group in ('log','param'):
++    with (candidate/'reference/baseline_v2/cf2.elf').open('rb') as a,(root/'build/cf2.elf').open('rb') as b:
++        before=check_structs(ElfFile(a),group,False);after=check_structs(ElfFile(b),group,False)
++    assert before==after,group
++    result[group]=len(after)
++assert (root/'build/.config').read_bytes()==(candidate/'reference/baseline_v2/build.config').read_bytes()
++# Protected baseline tree itself must remain unchanged throughout implementation.
++for name,digest in snapshot.items():
++    p=candidate.parent/'baseline/firmware'/name
++    assert hashlib.sha256(p.read_bytes()).hexdigest()==digest, ('original baseline changed',name)
++print(json.dumps(result,indent=2));print('PASS: v2 source preservation, original baseline integrity, exact full ELF interfaces and config')
+diff --git a/tools/tof_guard/tests/run_native.py b/tools/tof_guard/tests/run_native.py
+new file mode 100644
+index 00000000..d5306c49
+--- /dev/null
++++ b/tools/tof_guard/tests/run_native.py
+@@ -0,0 +1,24 @@
++#!/usr/bin/env python3
++"""Compile and execute actual firmware Kalman/CMSIS with synthetic inputs."""
++from pathlib import Path
++import subprocess, tempfile
++root = Path(__file__).resolve().parents[3]
++includes = ['tools/tof_guard/tests/stubs','src/modules/interface','src/modules/interface/kalman_core',
++ 'src/hal/interface','src/utils/interface/lighthouse','src/utils/interface','src/platform/interface',
++ 'src/config','src/drivers/interface','build/include/generated',
++ 'vendor/CMSIS/CMSIS/DSP/Include','vendor/CMSIS/CMSIS/Core/Include']
++base = ['cc','-std=gnu11','-O1','-g','-DUNIT_TEST_MODE','-fno-strict-aliasing',
++        '-Wno-pointer-to-int-cast','-fsanitize=undefined','-fno-sanitize-recover=all']
++base += ['-I'+str(root/p) for p in includes]
++paths = ['tools/tof_guard/tests/test_guard.c','src/modules/src/kalman_core/tof_guard.c',
++ 'src/modules/src/kalman_core/mm_tof.c','src/modules/src/kalman_core/mm_flow.c',
++ 'src/modules/src/kalman_core/kalman_core.c','src/utils/src/num.c']
++cmsis = root/'vendor/CMSIS/CMSIS/DSP/Source'
++for family,names in {'BasicMathFunctions':['add','dot_prod','scale','sub'],
++ 'MatrixFunctions':['mat_mult','mat_scale','mat_trans'],'FastMathFunctions':['cos','sin']}.items():
++ paths += [str(cmsis/family/('arm_'+n+'_f32.c')) for n in names]
++paths += [str(cmsis/'CommonTables/arm_common_tables.c')]
++with tempfile.TemporaryDirectory(prefix='tof-guard-test-') as temp:
++ binary = str(Path(temp)/'test')
++ subprocess.run(base+[str(root/p) for p in paths]+['-lm','-o',binary],check=True)
++ subprocess.run([binary],check=True)
+diff --git a/tools/tof_guard/tests/stubs/FreeRTOS.h b/tools/tof_guard/tests/stubs/FreeRTOS.h
+new file mode 100644
+index 00000000..4a613d9c
+--- /dev/null
++++ b/tools/tof_guard/tests/stubs/FreeRTOS.h
+@@ -0,0 +1,4 @@
++#include <stdint.h>
++#define T2M(t) (t)
++#define taskENTER_CRITICAL() ((void)0)
++#define taskEXIT_CRITICAL() ((void)0)
+diff --git a/tools/tof_guard/tests/stubs/task.h b/tools/tof_guard/tests/stubs/task.h
+new file mode 100644
+index 00000000..1b388603
+--- /dev/null
++++ b/tools/tof_guard/tests/stubs/task.h
+@@ -0,0 +1,2 @@
++extern uint32_t testTick;
++#define xTaskGetTickCount() testTick
+diff --git a/tools/tof_guard/tests/test_guard.c b/tools/tof_guard/tests/test_guard.c
+new file mode 100644
+index 00000000..d1f5ca6d
+--- /dev/null
++++ b/tools/tof_guard/tests/test_guard.c
+@@ -0,0 +1,239 @@
++/* Synthetic sequences against actual Kalman scalar/prediction and CMSIS math.
++ * This is NOT a physical flight or sensor timing simulation. */
++#include <assert.h>
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "mm_tof.h"
++#include "mm_flow.h"
++#include "physicalConstants.h"
++#include "kalman_core_params_defaults.h"
++
++void assertFail(char *exp, char *file, int line) { fprintf(stderr,"ASSERT %s:%d %s\n",file,line,exp); abort(); }
++uint32_t testTick;
++static kalmanCoreData_t core;
++static kalmanCoreParams_t params = { KALMAN_CORE_DEFAULT_PARAMS_INIT };
++static tofGuard_t guard;
++static unsigned tests;
++#define CHECK(name) do { printf("PASS: %s\n", name); tests++; } while(0)
++
++static void init(uint32_t now, float z) {
++  testTick = now;
++  kalmanCoreInit(&core, &params, now);
++  core.S[KC_STATE_Z] = z;
++  memset(core.P, 0, sizeof(core.P));
++  for (int i=0; i<KC_STATE_DIM; i++) core.P[i][i] = 0.0001f;
++  tofGuardReset(&guard, now);
++}
++static bool sample(float distance, bool flying) {
++  testTick += 25;
++  tofMeasurement_t t = {.timestamp=testTick, .distance=distance, .stdDev=.01f};
++  return kalmanCoreUpdateWithTofGuarded(&core, &t, &guard, testTick, flying);
++}
++static void arm(void) {
++  init(1000, .8f);
++  for (int i=0; i<10; i++) assert(sample(.8f,true));
++  assert(guard.mode == TOF_GUARD_NORMAL);
++}
++int main(void) {
++  setvbuf(stdout,NULL,_IONBF,0);
++  init(0, .02f);
++  for (int i=0;i<30;i++) assert(sample(.02f,false));
++  assert(guard.mode == TOF_GUARD_STARTUP);
++  CHECK("valid 2cm ground measurements update without isolation");
++
++  init(0, .02f);
++  for (int i=0;i<12;i++) assert(!sample(i%2 ? NAN : 0,false));
++  assert(sample(.02f,false));
++  for (int i=0;i<30;i++) {
++    core.S[KC_STATE_Z]=.02f+i*.01f;
++    assert(sample(core.S[KC_STATE_Z],true));
++  }
++  assert(guard.mode == TOF_GUARD_NORMAL);
++  CHECK("ground invalid measurements do not latch; takeoff qualifies above 15cm");
++
++  init(0,.8f);
++  for(int i=0;i<10;i++) assert(sample(.8f,false));
++  assert(guard.mode==TOF_GUARD_STARTUP);
++  for(int i=0;i<8;i++) assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_STARTUP);
++  assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  CHECK("arming requires flying and full 200ms qualification");
++
++  arm();
++  float oldS[KC_STATE_DIM], oldP[KC_STATE_DIM][KC_STATE_DIM];
++  memcpy(oldS,core.S,sizeof oldS); memcpy(oldP,core.P,sizeof oldP);
++  assert(!sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_HOLD);
++  assert(!memcmp(oldS,core.S,sizeof oldS)); assert(!memcmp(oldP,core.P,sizeof oldP));
++  CHECK("first obstacle sample rejected with exactly unchanged state and covariance");
++
++  for(int i=0;i<20;i++) assert(!sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_UNRESOLVED);
++  assert(fabsf(core.S[KC_STATE_Z]-.8f)<1e-6f);
++  CHECK("stable obstacle and timeout never force fusion");
++  core.S[KC_STATE_Z]=.35f;
++  assert(!sample(.35f,true));
++  CHECK("prediction drifting onto obstacle cannot replace accepted-floor anchor");
++  core.S[KC_STATE_Z]=.8f;
++  assert(!sample(.8f,true)); assert(!sample(.8f,true)); assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL && guard.softenRemaining==4);
++  for(int i=0;i<4;i++) assert(sample(.8f,true));
++  assert(guard.softenRemaining==0);
++  CHECK("three new floor samples recover including unresolved; five-update soft start");
++
++  arm(); assert(!sample(.35f,true));
++  assert(!sample(.8f,true)); assert(!sample(NAN,true));
++  assert(!sample(.8f,true)); assert(!sample(.8f,true)); assert(sample(.8f,true));
++  CHECK("invalid input breaks recovery streak");
++
++  arm(); assert(!sample(.35f,true));
++  assert(!sample(.8f,true)); testTick+=150;
++  assert(!sample(.8f,true)); assert(!sample(.8f,true)); assert(sample(.8f,true));
++  CHECK("measurement gap breaks recovery streak");
++
++  arm(); assert(!sample(.35f,true));
++  tofGuardTick(&guard,testTick+301,true);
++  assert(guard.mode==TOF_GUARD_UNRESOLVED);
++  CHECK("timeout advances even with no ToF arrivals");
++
++  arm();
++  for(int i=1;i<=35;i++) {
++    core.S[KC_STATE_Z]=.8f-.02f*i;
++    core.S[KC_STATE_PZ]=-.8f;
++    assert(sample(core.S[KC_STATE_Z],true));
++  }
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  for(int i=1;i<=4;i++) {
++    core.S[KC_STATE_Z]=.1f-.02f*i;
++    assert(sample(core.S[KC_STATE_Z],true));
++  }
++  for(int i=0;i<14;i++) assert(sample(.02f,false));
++  assert(guard.mode==TOF_GUARD_STARTUP);
++  CHECK("normal descent and landing remain accepted; sustained nonflight resets guard");
++
++  arm(); assert(!sample(.35f,true));
++  assert(!sample(.35f,false)); assert(!sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_HOLD);
++  CHECK("brief flying-flag dropout cannot release obstacle hold");
++
++  arm();
++  core.S[KC_STATE_Z]=.35f;
++  assert(sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  CHECK("large distance change explained by prediction is not classified as obstacle");
++
++  arm();
++  core.R[2][2]=.5f;
++  float projection=cosf(acosf(.5f)-DEG_TO_RAD*7.5f);
++  assert(sample(.8f/projection,true));
++  core.R[2][2]=1;
++  assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  CHECK("tilt-induced range shortening follows original projection model");
++
++  arm();
++  tofMeasurement_t t={.timestamp=testTick-101,.distance=.35f,.stdDev=.01f};
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick,true));
++  t.timestamp=testTick+1;
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick,true));
++  t.timestamp=testTick;
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick,true));
++  CHECK("stale future and duplicate timestamps rejected");
++
++  arm(); assert(!sample(.35f,true));
++  tofGuardReset(&guard,testTick+1);
++  t.timestamp=testTick; t.distance=.8f;
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick+1,true));
++  assert(sample(.02f,false));
++  assert(guard.mode==TOF_GUARD_STARTUP);
++  CHECK("EKF reset clears hold and rejects pre-reset queued samples");
++
++  init(UINT32_MAX-150,.8f);
++  for(int i=0;i<10;i++) assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  assert(!sample(.35f,true));
++  CHECK("timestamp rollover preserves qualification and jump detection");
++
++  arm();
++  assert(!sample(INFINITY,true)); assert(!sample(-1,true));
++  core.R[2][2]=.05f; assert(!sample(.8f,true));
++  core.R[2][2]=1; t.timestamp=testTick+25; t.stdDev=0;
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick+25,true));
++  CHECK("invalid numeric input attitude and noise never reach scalar update");
++
++  /* Independent initializations are essential: Pm must point to its OWN P. */
++  kalmanCoreData_t reference;
++  init(0,.8f); kalmanCoreInit(&reference,&params,0);
++  reference.S[KC_STATE_Z]=.8f; memcpy(reference.P,core.P,sizeof core.P);
++  Axis3f gyro={.x=0,.y=0,.z=0};
++  for(int i=0;i<60;i++) {
++    testTick+=25;
++    t=(tofMeasurement_t){.timestamp=testTick,.distance=.8f+.002f*sinf(i),.stdDev=.01f};
++    kalmanCoreUpdateWithTof(&reference,&t);
++    assert(kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick,true));
++    flowMeasurement_t flow={.timestamp=testTick,.dpixelx=.01f,.dpixely=-.01f,
++                           .stdDevX=2,.stdDevY=2,.dt=.025f};
++    kalmanCoreUpdateWithFlow(&reference,&flow,&gyro);
++    kalmanCoreUpdateWithFlow(&core,&flow,&gyro);
++    assert(!memcmp(reference.S,core.S,sizeof core.S));
++    assert(!memcmp(reference.P,core.P,sizeof core.P));
++  }
++  CHECK("normal ToF plus unchanged Flow replay is bit-identical to original S/P");
++
++  arm();
++  kalmanCoreInit(&reference,&params,testTick);
++  reference.S[KC_STATE_Z]=core.S[KC_STATE_Z]; memcpy(reference.P,core.P,sizeof core.P);
++  t=(tofMeasurement_t){.timestamp=testTick+25,.distance=.35f,.stdDev=.01f};
++  kalmanCoreUpdateWithTof(&reference,&t);
++  assert(!sample(.35f,true));
++  assert(reference.S[KC_STATE_Z]<core.S[KC_STATE_Z]-.01f);
++  CHECK("original model is pulled down by obstacle while guarded model is not");
++
++  float varianceBefore=core.P[KC_STATE_Z][KC_STATE_Z];
++  Axis3f acc={.x=0,.y=0,.z=GRAVITY_MAGNITUDE};
++  for(int i=0;i<20;i++) {
++    testTick+=10;
++    kalmanCorePredict(&core,&params,&acc,&gyro,testTick,true);
++    kalmanCoreAddProcessNoise(&core,&params,testTick);
++    tofGuardTick(&guard,testTick,true);
++  }
++  assert(core.P[KC_STATE_Z][KC_STATE_Z]>varianceBefore);
++  CHECK("real prediction and uncertainty continue during rejected measurements");
++
++  arm(); testTick+=150;
++  assert(!sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_HOLD);
++  CHECK("unexplained short measurement after a gap is held instead of blindly reaccepted");
++
++  arm();
++  assert(sample(.725f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  arm(); assert(!sample(.71f,true));
++  CHECK("25ms initial threshold separates 7.5cm change from 9cm jump");
++
++  arm(); testTick+=25;
++  assert(sample(.69f,true));
++  arm(); testTick+=25; assert(!sample(.65f,true));
++  CHECK("50ms cadence uses actual elapsed time: 11cm accepted, 15cm held");
++
++  arm(); assert(!sample(.35f,true));
++  assert(!sample(.8f,true)); assert(!sample(.8f,true));
++  kalmanCoreInit(&reference,&params,testTick);
++  reference.S[KC_STATE_Z]=core.S[KC_STATE_Z]; memcpy(reference.P,core.P,sizeof core.P);
++  t=(tofMeasurement_t){.timestamp=testTick+25,.distance=.82f,.stdDev=.03f};
++  kalmanCoreUpdateWithTof(&reference,&t);
++  assert(sample(.82f,true));
++  assert(!memcmp(reference.S,core.S,sizeof core.S));
++  assert(!memcmp(reference.P,core.P,sizeof core.P));
++  CHECK("recovery uses the actual new measurement with 3x standard deviation, not a dummy");
++
++  /* Known limitation: gradual surfaces below the jump threshold are not detected. */
++  arm();
++  for(int i=1;i<8;i++) assert(sample(.8f-.01f*i,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  CHECK("documented limitation: slow surface transitions are not gate detection");
++  printf("PASS: %u native scenarios\n",tests);
++}
+diff --git a/tools/tof_guard/tests/validate_compatibility.py b/tools/tof_guard/tests/validate_compatibility.py
+new file mode 100644
+index 00000000..cbd1f024
+--- /dev/null
++++ b/tools/tof_guard/tests/validate_compatibility.py
+@@ -0,0 +1,34 @@
++#!/usr/bin/env python3
++"""Compare full linked baseline and candidate interfaces, plus protected sources."""
++from pathlib import Path
++import hashlib, json, sys, tarfile, subprocess
++root=Path(__file__).resolve().parents[3]
++sys.path.insert(0,str(root/'tools/verify'))
++from elf_sanity import ElfFile,check_structs
++old=root.parent/'artifacts/telemetry_original/cf2.elf'
++new=root/'build/cf2.elf'
++result={}
++for group in ('log','param'):
++    with old.open('rb') as a,new.open('rb') as b:
++        before=check_structs(ElfFile(a),group,False)
++        after=check_structs(ElfFile(b),group,False)
++    assert before==after, (group,'names/types/flags changed')
++    result[group]=len(after)
++assert (root/'build/.config').read_bytes()==(root.parent/'artifacts/telemetry_original/.config').read_bytes()
++with tarfile.open(root.parent/'provenance/telemetry-source.tar.gz') as archive:
++    for member in archive.getmembers():
++        if not member.isfile(): continue
++        if member.name.startswith('tools/dynamic_drone/host/') and '__pycache__' not in member.name:
++            assert (root/member.name).read_bytes()==archive.extractfile(member).read(), member.name
++    for path in ('src/modules/src/supervisor.c','src/deck/drivers/src/flowdeck_v1v2.c',
++                 'src/drivers/src/pmw3901.c','src/modules/src/dd_health.c'):
++        assert (root/path).read_bytes()==archive.extractfile(path).read(),path
++for path in ('src/modules/src/kalman_core/mm_flow.c','src/modules/src/kalman_core/kalman_core.c'):
++    assert (root/path).read_bytes()==subprocess.check_output(['git','show','d794c5ca081d:'+path],cwd=root),path
++for directory in ('src/modules/src/controller','src/modules/src/commander.c'):
++    diff=subprocess.check_output(['git','diff','d794c5ca081d','--',directory],cwd=root)
++    assert not diff,directory
++result.update(config_identical=True,host_identical=True,flow_math_identical=True,
++              kalman_core_identical=True,supervisor_and_health_identical=True)
++print(json.dumps(result,indent=2))
++print('PASS: full telemetry/parameter interface and protected source compatibility')

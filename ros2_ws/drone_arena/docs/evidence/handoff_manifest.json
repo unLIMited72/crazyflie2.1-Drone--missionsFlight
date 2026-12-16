@@ -1,0 +1,261 @@
+{
+  "version": "0.2.1",
+  "scope": "Documentation, source, examples and existing verification evidence; no virtual environment or hardware interface.",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 11443,
+      "sha256": "ebce243bad3eceabb83285757490c7d7edbfaa4371436d9c35fb4d4d6e46dce3"
+    },
+    {
+      "path": "arena_planner/__init__.py",
+      "bytes": 77,
+      "sha256": "583f169504e220285fecd859d98cad06dafb8c3a4fdf216804f4310cf4caf924"
+    },
+    {
+      "path": "arena_planner/__main__.py",
+      "bytes": 1328,
+      "sha256": "119e6b9c0c2188983b7c0107b7e568f46218e61fefde4585ea9da7ec785519d5"
+    },
+    {
+      "path": "arena_planner/editor.py",
+      "bytes": 42099,
+      "sha256": "f6ddc195c13efe6a5af3f65b8477495e31fabca83d37e823970abe0596df4834"
+    },
+    {
+      "path": "arena_planner/editor_canvas.py",
+      "bytes": 8576,
+      "sha256": "f980febcfbae154219a1764ca48dc17a54f3a93308c499224b05956d76585a1c"
+    },
+    {
+      "path": "arena_planner/editor_forms.py",
+      "bytes": 25031,
+      "sha256": "cf4c4ac0c8f28a03da80c20e49edab914ca938d4035c532e7ea4b42b08787cfc"
+    },
+    {
+      "path": "arena_planner/geometry.py",
+      "bytes": 2746,
+      "sha256": "f433357750aa162d079a223478dc53b3132529b8a33acdc23a64c9396be90713"
+    },
+    {
+      "path": "arena_planner/model.py",
+      "bytes": 10332,
+      "sha256": "4dde4e90f603de77051c4f30eeed71463a50e6320c9cb2e2a711d3887419ca7d"
+    },
+    {
+      "path": "arena_planner/planner.py",
+      "bytes": 5952,
+      "sha256": "36fae6e2ab2bc3abce3c99afbae430599d810ea0efb9b9312921fba733b3d8ae"
+    },
+    {
+      "path": "arena_planner/qt_compat.py",
+      "bytes": 2725,
+      "sha256": "7972e4e6e3fc189c00f79f59e3e6e47f37d69fae352818d061f989a17cc00cfe"
+    },
+    {
+      "path": "arena_planner/rover.py",
+      "bytes": 1723,
+      "sha256": "ef396db3feeec8816a7d392d709d6542b72f8d169da56c3b820d8e8589439907"
+    },
+    {
+      "path": "arena_planner/trajectory.py",
+      "bytes": 6483,
+      "sha256": "48bc8e5a431f87c9e3f2e6e5887e974231b2d4785896acdd969899a30c65defd"
+    },
+    {
+      "path": "arena_planner/visualize.py",
+      "bytes": 2915,
+      "sha256": "2c1d8a5e43a0e05607014f2e904f020099f094abea51a0491cd41c6009927f0e"
+    },
+    {
+      "path": "configs/beginner_arena.yaml",
+      "bytes": 4112,
+      "sha256": "bf6b9d0232ebf3af0a02e1c4319aa36a52d6a8ea84325c19a7c749bbef2fbf6b"
+    },
+    {
+      "path": "configs/default_arena.yaml",
+      "bytes": 3992,
+      "sha256": "732b8ef05c4cad0d0a59ad54c4524228fe6aac195aad8aa9b2599e56a4664bea"
+    },
+    {
+      "path": "configs/safety_limits.yaml",
+      "bytes": 258,
+      "sha256": "81c03b1e6c33ae048e9c141e5106870f320a0db822d529e591b6ce929956bf61"
+    },
+    {
+      "path": "configs/sample_mission.yaml",
+      "bytes": 3992,
+      "sha256": "732b8ef05c4cad0d0a59ad54c4524228fe6aac195aad8aa9b2599e56a4664bea"
+    },
+    {
+      "path": "docs/ARCHITECTURE_AND_ALGORITHMS.md",
+      "bytes": 10489,
+      "sha256": "80f7130dc93b62bb01be55e9794bce61f1be224f050634cafe1da1df628c4060"
+    },
+    {
+      "path": "docs/CHANGELOG.md",
+      "bytes": 2713,
+      "sha256": "22d6b9cf66c3498f2e9aab62903c87e13cbdb9e407c1ec1e296c4ee141f1a422"
+    },
+    {
+      "path": "docs/CONFIGURATION_REFERENCE.md",
+      "bytes": 11403,
+      "sha256": "cbefb4e6cb2321c70c61c69a8f19dac0017ffdcf1f0793ef8ae0b74ff52b2d01"
+    },
+    {
+      "path": "docs/HANDOFF.md",
+      "bytes": 6783,
+      "sha256": "f55a15a88feaf8bd610ffd12ae7c63e787e8304758f5810d7ac12728253e8377"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_REPORT.md",
+      "bytes": 12140,
+      "sha256": "798a392263988aeff879805bbb125bbedfb8c43e18e9db8c86b8af9b6f28bca7"
+    },
+    {
+      "path": "docs/PROJECT_SURVEY_AND_DESIGN.md",
+      "bytes": 7200,
+      "sha256": "c1fb3569063205346b80868719f842fafe7c692a3b36fd6e11a6540ba872d389"
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 3540,
+      "sha256": "e64c047b92c63039656070dcaccf1f4d8f6ae662b3dae2c984c6e8f151e59fa2"
+    },
+    {
+      "path": "docs/ROS2_INTEGRATION.md",
+      "bytes": 7651,
+      "sha256": "4adb7ad2614443bb1c00452c0dcf472de1d484ce4e7a100ed4d8d18dde907423"
+    },
+    {
+      "path": "docs/UI_REDESIGN_REPORT.md",
+      "bytes": 5434,
+      "sha256": "b8da04d702dbac756ba1abacc6e8c3246a709f3ca73ca3c818ad1652efd89dee"
+    },
+    {
+      "path": "docs/VALIDATION_REPORT.md",
+      "bytes": 6056,
+      "sha256": "32290229e22ccc0a22208107eb71faa56852f03e3d03598440275ca32252e536"
+    },
+    {
+      "path": "docs/evidence/documentation_audit.json",
+      "bytes": 3969,
+      "sha256": "12389b2068f03bf345e4413570047f2590170efe3156a9f4fb93e98cf7b19052"
+    },
+    {
+      "path": "docs/evidence/source_inventory.json",
+      "bytes": 14251,
+      "sha256": "399636cba6e9b325895ed82ec691cd18b14afa1c1cfd03661ff898832e226aa9"
+    },
+    {
+      "path": "docs/evidence/test_inventory.csv",
+      "bytes": 6016,
+      "sha256": "75200a412009e391bb79a2f51daa96e90b62d46a8e74af0a54fbfe4f19b7bf63"
+    },
+    {
+      "path": "docs/history/IMPLEMENTATION_REPORT_v0.1.md",
+      "bytes": 6990,
+      "sha256": "de5e301c3a34d27aaef4df571e5b1b3b6990fa10588663df51f3edb82b81e268"
+    },
+    {
+      "path": "examples/read_reference.py",
+      "bytes": 1557,
+      "sha256": "9102ce3f87eb02ff3cbe464509981c91a97709da19efdc5c1191db4d0e6dec07"
+    },
+    {
+      "path": "outputs/editor_preview.png",
+      "bytes": 204547,
+      "sha256": "2fc346cd3f68f6a59b847fa8ff8a6983db0ef4acf01c3173bc402c786a0697f6"
+    },
+    {
+      "path": "outputs/editor_v2_map.png",
+      "bytes": 204547,
+      "sha256": "2fc346cd3f68f6a59b847fa8ff8a6983db0ef4acf01c3173bc402c786a0697f6"
+    },
+    {
+      "path": "outputs/editor_v2_marker.png",
+      "bytes": 206359,
+      "sha256": "855f7f267312866bc9c1428df76498d558f68f8c262cd1f4107ef6718e92d02a"
+    },
+    {
+      "path": "outputs/editor_v2_result.png",
+      "bytes": 227006,
+      "sha256": "432b29aae6b8e40428f11a08c5957297d2b136db72dbd86dbf7f7aa5f5b7fe4b"
+    },
+    {
+      "path": "outputs/mission_reference.2d.png",
+      "bytes": 49792,
+      "sha256": "00c20154d0b582e96af8c3cfe56d50beaf39436a28d360cdfb5c5ad13f674a7c"
+    },
+    {
+      "path": "outputs/mission_reference.3d.png",
+      "bytes": 194191,
+      "sha256": "f7eed037f152c79a8007faf39d72fd4aef26e9861175c3aaa4fc2fb277ebf867"
+    },
+    {
+      "path": "outputs/mission_reference.csv",
+      "bytes": 791074,
+      "sha256": "580e949ef1429ea64535a7dd1428666697751c16d79cebc72ab9c38891013e2c"
+    },
+    {
+      "path": "outputs/mission_reference.json",
+      "bytes": 1874806,
+      "sha256": "44fd3c49fbd1e371c15104f7f06acb87aae022cadcd9472b94f59850b15a5347"
+    },
+    {
+      "path": "outputs/mission_reference.yaml",
+      "bytes": 1420034,
+      "sha256": "03530482fc14c55b993ae38a89be16c38e37b2682bcbc00eb7e50cd58f24d8c2"
+    },
+    {
+      "path": "outputs/reference_reader.log",
+      "bytes": 639,
+      "sha256": "2666a014a2048f7185731bcac38fb8d72757d60aa10390c548be90d8735dc6c2"
+    },
+    {
+      "path": "outputs/sample_run.json",
+      "bytes": 1312,
+      "sha256": "6e6d158e6e55445d6541b09da267702377e5075f833a8425e23a8210534e15ab"
+    },
+    {
+      "path": "outputs/test_results.log",
+      "bytes": 7233,
+      "sha256": "7225bdc8d708568abf716e7abc4b53b034f85efb6c09143dcda5aef6a544a5e0"
+    },
+    {
+      "path": "outputs/test_results.xml",
+      "bytes": 8703,
+      "sha256": "573d59d16ea2b92f2901dd110e97f1b92f9f7548896ad875860020a57e7e1d70"
+    },
+    {
+      "path": "outputs/validation_summary.json",
+      "bytes": 1000,
+      "sha256": "8f6c80892cdb8db5ec0f2641b9952e8aa89da8666558b582651b1722a5b11078"
+    },
+    {
+      "path": "pyproject.toml",
+      "bytes": 534,
+      "sha256": "6f8a7bf9773d2bdcc9253cb48b6947e67e09736e3da4091af5426430453cf6bb"
+    },
+    {
+      "path": "run.sh",
+      "bytes": 276,
+      "sha256": "dfaa42045047cb2aca4e2c26e52741719e9297aa570f67a0ac690390367ce8bc"
+    },
+    {
+      "path": "test.sh",
+      "bytes": 393,
+      "sha256": "e378328695401c4ca163393f28ead956ab946a1261a32d012a90e590892f9179"
+    },
+    {
+      "path": "tests/test_editor.py",
+      "bytes": 13655,
+      "sha256": "831afc2b60f9d446c08ae7aaa92e78e7e1148fee9d9f82b824ff38739a4f8982"
+    },
+    {
+      "path": "tests/test_planning.py",
+      "bytes": 10792,
+      "sha256": "9b04d8e585bb13f3b52b296a8247662cbe33c7c5b557b54a2fa8adf49bc68915"
+    }
+  ]
+}

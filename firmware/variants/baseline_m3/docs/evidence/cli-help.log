@@ -1,0 +1,21 @@
+usage: m3_cli.py [-h] --uri URI [--stationary] [--stream] [--height HEIGHT]
+                 [--width WIDTH] [--length LENGTH] [--target-id TARGET_ID]
+                 [--sensor-z SENSOR_Z]
+
+Observation-only bench tool. Does not send Hover, ARM, motor or reset
+commands. For flight, import M3Client into the process that ALREADY owns the
+radio connection.
+
+options:
+  -h, --help            show this help message and exit
+  --uri URI
+  --stationary          explicitly verified stopped rover; velocity input
+                        still required
+  --stream              activate M3 and read LIVE observations from stdin
+                        JSONL
+  --height HEIGHT
+  --width WIDTH
+  --length LENGTH
+  --target-id TARGET_ID
+  --sensor-z SENSOR_Z   calibrated sensor plane Z relative to body origin in
+                        meters

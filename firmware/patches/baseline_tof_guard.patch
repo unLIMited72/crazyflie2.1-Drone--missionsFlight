@@ -1,0 +1,1390 @@
+diff --git a/bindings/setup.py b/bindings/setup.py
+index 20bb3afb..f5a04e0b 100644
+--- a/bindings/setup.py
++++ b/bindings/setup.py
+@@ -53,6 +53,7 @@ fw_sources = [
+     "src/modules/src/kalman_core/mm_pose.c",
+     "src/modules/src/outlierfilter/outlierFilterTdoa.c",
+     "src/modules/src/kalman_core/mm_tof.c",
++    "src/modules/src/kalman_core/tof_guard.c",
+     "src/modules/src/kalman_core/mm_flow.c",
+     "src/modules/src/kalman_core/mm_distance.c",
+ ]
+diff --git a/src/deck/drivers/src/flowdeck_v1v2.c b/src/deck/drivers/src/flowdeck_v1v2.c
+index c0f0a532..bd65fa32 100755
+--- a/src/deck/drivers/src/flowdeck_v1v2.c
++++ b/src/deck/drivers/src/flowdeck_v1v2.c
+@@ -30,6 +30,7 @@
+ #include "log.h"
+ #include "param.h"
+ #include "pmw3901.h"
++#include "dd_health.h"
+ #include "sleepus.h"
+ 
+ #include "stabilizer_types.h"
+@@ -87,13 +88,17 @@ static void flowdeckTask(void *param)
+   while(1) {
+     vTaskDelay(10);
+ 
+-    pmw3901ReadMotion(NCS_PIN, &currentMotion);
++    const bool readOk = pmw3901ReadMotion(NCS_PIN, &currentMotion);
+ 
+     // Flip motion information to comply with sensor mounting
+     // (might need to be changed if mounted differently)
+     int16_t accpx = -currentMotion.deltaY;
+     int16_t accpy = -currentMotion.deltaX;
+ 
++    // Observe the existing eligibility test; SPI completion does not prove that a sensor is connected.
++    const bool outlier = abs(accpx) >= OULIER_LIMIT || abs(accpy) >= OULIER_LIMIT;
++    ddHealthFlow(currentMotion.motion, readOk && !outlier && currentMotion.motion == 0xB0, outlier, !readOk);
++
+     // Outlier removal
+     if (abs(accpx) < OULIER_LIMIT && abs(accpy) < OULIER_LIMIT) {
+ 
+diff --git a/src/deck/drivers/src/zranger2.c b/src/deck/drivers/src/zranger2.c
+index d7ea5f48..40e17a38 100644
+--- a/src/deck/drivers/src/zranger2.c
++++ b/src/deck/drivers/src/zranger2.c
+@@ -40,6 +40,7 @@
+ 
+ #include "i2cdev.h"
+ #include "zranger2.h"
++#include "dd_health.h"
+ #include "vl53l1x.h"
+ 
+ #include "cf_math.h"
+@@ -59,27 +60,36 @@ static bool isInit;
+ 
+ NO_DMA_CCM_SAFE_ZERO_INIT static VL53L1_Dev_t dev;
+ 
+-static uint16_t zRanger2GetMeasurementAndRestart(VL53L1_Dev_t *dev)
++/* Keep raw logs/health semantics. Only valid, positive samples may reach EKF.
++ * API failures never consume an uninitialized range. */
++static bool zRanger2GetMeasurementAndRestart(VL53L1_Dev_t *dev, uint16_t *range, bool *valid)
+ {
+-    VL53L1_Error status = VL53L1_ERROR_NONE;
+-    VL53L1_RangingMeasurementData_t rangingData;
+-    uint8_t dataReady = 0;
+-    uint16_t range;
+-
+-    while (dataReady == 0)
+-    {
+-        status = VL53L1_GetMeasurementDataReady(dev, &dataReady);
++    *valid = false;
++    VL53L1_RangingMeasurementData_t data;
++    uint8_t ready = 0;
++    while (!ready) {
++        VL53L1_Error error = VL53L1_GetMeasurementDataReady(dev, &ready);
++        if (error != VL53L1_ERROR_NONE) {
++            ddHealthTof(255, false, true);
++            return false;
++        }
+         vTaskDelay(M2T(1));
+     }
+-
+-    status = VL53L1_GetRangingMeasurementData(dev, &rangingData);
+-    range = rangingData.RangeMilliMeter;
+-
+-    VL53L1_StopMeasurement(dev);
+-    status = VL53L1_StartMeasurement(dev);
+-    status = status;
+-
+-    return range;
++    VL53L1_Error error = VL53L1_GetRangingMeasurementData(dev, &data);
++    VL53L1_Error stopError = VL53L1_StopMeasurement(dev);
++    VL53L1_Error startError = VL53L1_StartMeasurement(dev);
++    bool apiError = error != VL53L1_ERROR_NONE || stopError != VL53L1_ERROR_NONE
++                    || startError != VL53L1_ERROR_NONE;
++    if (error != VL53L1_ERROR_NONE) {
++        ddHealthTof(255, false, true);
++        return false;
++    }
++    *range = data.RangeMilliMeter;
++    *valid = !apiError && data.RangeStatus == 0 && *range > 0 && *range < RANGE_OUTLIER_LIMIT;
++    ddHealthTof(data.RangeStatus,
++                !apiError && data.RangeStatus == 0 && *range < RANGE_OUTLIER_LIMIT,
++                apiError);
++    return true;
+ }
+ 
+ void zRanger2Init(DeckInfo* info)
+@@ -131,13 +141,16 @@ void zRanger2Task(void* arg)
+   while (1) {
+     vTaskDelayUntil(&lastWakeTime, M2T(25));
+ 
+-    range_last = zRanger2GetMeasurementAndRestart(&dev);
++    bool measurementValid;
++    if (!zRanger2GetMeasurementAndRestart(&dev, &range_last, &measurementValid)) {
++      continue; // Keep previous range log; health explicitly marks the failure.
++    }
+     rangeSet(rangeDown, range_last / 1000.0f);
+ 
+     // check if range is feasible and push into the estimator
+     // the sensor should not be able to measure >5 [m], and outliers typically
+     // occur as >8 [m] measurements
+-    if (range_last < RANGE_OUTLIER_LIMIT) {
++    if (measurementValid) {
+       float distance = (float)range_last * 0.001f; // Scale from [mm] to [m]
+       float stdDev = expStdA * (1.0f  + expf( expCoeff * (distance - expPointA)));
+       rangeEnqueueDownRangeInEstimator(distance, stdDev, xTaskGetTickCount());
+diff --git a/src/drivers/interface/pmw3901.h b/src/drivers/interface/pmw3901.h
+index 18c06631..a235b46c 100644
+--- a/src/drivers/interface/pmw3901.h
++++ b/src/drivers/interface/pmw3901.h
+@@ -71,7 +71,7 @@ bool pmw3901Init(const deckPin_t csPin);
+  * @param csPin   Chip Select pin as defined in deck pinout driver.
+  * @param motion  A filled in motionBurst_t structure with the latest motion information
+  */
+-void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion);
++bool pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion);
+ 
+ 
+ #endif /* PMW3901_H_ */
+diff --git a/src/drivers/src/pmw3901.c b/src/drivers/src/pmw3901.c
+index 768c0760..ec34ff35 100644
+--- a/src/drivers/src/pmw3901.c
++++ b/src/drivers/src/pmw3901.c
+@@ -215,16 +215,16 @@ bool pmw3901Init(const deckPin_t csPin)
+   return isInit;
+ }
+ 
+-void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
++bool pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
+ {
+   uint8_t address = 0x16;
+ 
+   spiBeginTransaction(SPI_BAUDRATE_2MHZ);
+   digitalWrite(csPin,LOW);
+   sleepus(50);
+-  spiExchange(1, &address, &address);
++  bool addressOk = spiExchange(1, &address, &address);
+   sleepus(50);
+-  spiExchange(sizeof(motionBurst_t), (uint8_t*)motion, (uint8_t*)motion);
++  bool dataOk = spiExchange(sizeof(motionBurst_t), (uint8_t*)motion, (uint8_t*)motion);
+   sleepus(50);
+   digitalWrite(csPin, HIGH);
+   spiEndTransaction();
+@@ -233,4 +233,5 @@ void pmw3901ReadMotion(const deckPin_t csPin, motionBurst_t * motion)
+   uint16_t realShutter = (motion->shutter >> 8) & 0x0FF;
+   realShutter |= (motion->shutter & 0x0ff) << 8;
+   motion->shutter = realShutter;
++  return addressOk && dataOk;
+ }
+diff --git a/src/modules/interface/dd_health.h b/src/modules/interface/dd_health.h
+new file mode 100644
+index 00000000..403795f6
+--- /dev/null
++++ b/src/modules/interface/dd_health.h
+@@ -0,0 +1,12 @@
++/* Diagnostic observation only; all entry points are task-context only. */
++#ifndef DD_HEALTH_H
++#define DD_HEALTH_H
++#include <stdint.h>
++#include <stdbool.h>
++void ddHealthFlow(uint8_t motion, bool valid, bool outlier, bool apiError);
++void ddHealthTof(uint8_t status, bool valid, bool apiError);
++void ddHealthFlowProcessed(void);
++void ddHealthTofProcessed(void);
++void ddHealthEkfReset(void);
++void ddHealthEkfBounds(bool withinBounds);
++#endif
+diff --git a/src/modules/interface/kalman_core/mm_tof.h b/src/modules/interface/kalman_core/mm_tof.h
+index 46d0bc9a..56a60855 100644
+--- a/src/modules/interface/kalman_core/mm_tof.h
++++ b/src/modules/interface/kalman_core/mm_tof.h
+@@ -29,3 +29,7 @@
+ 
+ // Measurements of TOF from laser sensor
+ void kalmanCoreUpdateWithTof(kalmanCoreData_t* this, tofMeasurement_t *tof);
++
++#include "tof_guard.h"
++bool kalmanCoreUpdateWithTofGuarded(kalmanCoreData_t *this, tofMeasurement_t *tof,
++                                  tofGuard_t *guard, uint32_t nowMs, bool flying);
+diff --git a/src/modules/interface/kalman_core/tof_guard.h b/src/modules/interface/kalman_core/tof_guard.h
+new file mode 100644
+index 00000000..9c9f4a61
+--- /dev/null
++++ b/src/modules/interface/kalman_core/tof_guard.h
+@@ -0,0 +1,20 @@
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++
++typedef enum { TOF_GUARD_STARTUP, TOF_GUARD_NORMAL, TOF_GUARD_HOLD,
++               TOF_GUARD_UNRESOLVED } tofGuardMode_t;
++typedef struct {
++  tofGuardMode_t mode;
++  uint32_t resetMs, previousMs, qualifyMs, holdMs, anchorMs, groundMs;
++  float previousDistance, previousPrediction, anchorZ, anchorVz;
++  bool seen, qualifying, groundPending;
++  uint8_t recoveryCount, softenRemaining;
++} tofGuard_t;
++void tofGuardReset(tofGuard_t *g, uint32_t nowMs);
++void tofGuardTick(tofGuard_t *g, uint32_t nowMs, bool flying);
++/* sigma is sqrt(H P H' + measurement variance), projection is cos(angle).
++ * Return false means NO measurement update, never a synthetic measurement. */
++bool tofGuardAccept(tofGuard_t *g, uint32_t nowMs, uint32_t sampleMs,
++                    bool flying, bool valid, float distance, float prediction,
++                    float projection, float sigma, float worldVz, float *noiseScale);
+diff --git a/src/modules/src/Kbuild b/src/modules/src/Kbuild
+index 874f9640..7587c605 100644
+--- a/src/modules/src/Kbuild
++++ b/src/modules/src/Kbuild
+@@ -58,3 +58,5 @@ obj-y += estimator/
+ obj-y += cpx/
+ obj-y += p2pDTR/
+ obj-y += outlierfilter/
++
++obj-y += dd_health.o
+diff --git a/src/modules/src/dd_health.c b/src/modules/src/dd_health.c
+new file mode 100644
+index 00000000..3fee1cc6
+--- /dev/null
++++ b/src/modules/src/dd_health.c
+@@ -0,0 +1,78 @@
++/* Radio diagnostics, no sensor/EKF policy changes. See SENSOR_HEALTH_DESIGN.md. */
++#include "dd_health.h"
++#include "FreeRTOS.h"
++#include "task.h"
++#include "log.h"
++#include "estimator.h"
++
++typedef struct {
++  uint32_t lastValidMs;
++  uint8_t status;
++  bool valid, seen, apiError, observed;
++} SensorHealth;
++static SensorHealth flow, tof;
++static uint32_t flowReads, flowRejected, flowProcessed, tofProcessed, resets;
++static uint8_t bounds; /* 0 unknown, 1 within configured bounds, 2 out of bounds */
++
++static void observe(SensorHealth *s, uint8_t status, bool valid, bool apiError) {
++  const uint32_t now = T2M(xTaskGetTickCount());
++  taskENTER_CRITICAL();
++  s->observed = true;
++  s->status = status;
++  s->valid = valid;
++  s->apiError = apiError;
++  if (valid) { s->lastValidMs = now; s->seen = true; }
++  taskEXIT_CRITICAL();
++}
++void ddHealthFlow(uint8_t motion, bool valid, bool outlier, bool apiError) {
++  observe(&flow, motion, valid, apiError);
++  flowReads++;
++  if (outlier) { flowRejected++; }
++}
++void ddHealthTof(uint8_t status, bool valid, bool apiError) {
++  observe(&tof, status, valid, apiError);
++}
++void ddHealthFlowProcessed(void) { flowProcessed++; }
++void ddHealthTofProcessed(void) { tofProcessed++; }
++void ddHealthEkfReset(void) { resets++; bounds = 0; }
++void ddHealthEkfBounds(bool withinBounds) { bounds = withinBounds ? 1 : 2; }
++
++/* One atomic sensor snapshot: age[15:0], status[23:16], flags[27:24].
++ * Age is saturated; 65535 also means no valid sample yet. */
++static uint32_t sensorWord(uint32_t timestamp, void *data) {
++  SensorHealth s;
++  uint32_t now;
++  (void)timestamp;
++  taskENTER_CRITICAL();
++  s = *(SensorHealth *)data;
++  now = T2M(xTaskGetTickCount());
++  taskEXIT_CRITICAL();
++  uint32_t age = now - s.lastValidMs;
++  if (!s.seen || age > 65535) { age = 65535; }
++  return age | ((uint32_t)s.status << 16) | ((uint32_t)s.valid << 24)
++      | ((uint32_t)s.seen << 25) | ((uint32_t)s.apiError << 26) | ((uint32_t)s.observed << 27);
++}
++static uint32_t uptime(uint32_t timestamp, void *data) {
++  (void)timestamp; (void)data;
++  return T2M(xTaskGetTickCount());
++}
++static uint8_t estimatorType(uint32_t timestamp, void *data) {
++  (void)timestamp; (void)data;
++  return stateEstimatorGetType();
++}
++static logByFunction_t flowLog = {.acquireUInt32 = sensorWord, .data = &flow};
++static logByFunction_t tofLog = {.acquireUInt32 = sensorWord, .data = &tof};
++static logByFunction_t uptimeLog = {.acquireUInt32 = uptime};
++static logByFunction_t estimatorLog = {.acquireUInt8 = estimatorType};
++LOG_GROUP_START(ddHealth)
++LOG_ADD_BY_FUNCTION(LOG_UINT32, flowHealth, &flowLog)
++LOG_ADD_BY_FUNCTION(LOG_UINT32, tofHealth, &tofLog)
++LOG_ADD(LOG_UINT32, flowReadCnt, &flowReads)
++LOG_ADD(LOG_UINT32, flowRejectCnt, &flowRejected)
++LOG_ADD(LOG_UINT32, flowProcCnt, &flowProcessed)
++LOG_ADD(LOG_UINT32, tofProcCnt, &tofProcessed)
++LOG_ADD(LOG_UINT32, ekfResetCnt, &resets)
++LOG_ADD(LOG_UINT8, ekfBounds, &bounds)
++LOG_ADD_BY_FUNCTION(LOG_UINT8, estimator, &estimatorLog)
++LOG_ADD_BY_FUNCTION(LOG_UINT32, uptimeMs, &uptimeLog)
++LOG_GROUP_STOP(ddHealth)
+diff --git a/src/modules/src/estimator/estimator_kalman.c b/src/modules/src/estimator/estimator_kalman.c
+index a42e345c..0f68a631 100644
+--- a/src/modules/src/estimator/estimator_kalman.c
++++ b/src/modules/src/estimator/estimator_kalman.c
+@@ -61,6 +61,7 @@
+ #include "kalman_core.h"
+ #include "kalman_core_params_defaults.h"
+ #include "kalman_supervisor.h"
++#include "dd_health.h"
+ 
+ #include "FreeRTOS.h"
+ #include "queue.h"
+@@ -158,6 +159,7 @@ static OutlierFilterLhState_t sweepOutlierFilterState;
+ 
+ // Indicates that the internal state is corrupt and should be reset
+ bool resetEstimation = false;
++static tofGuard_t tofGuard;
+ 
+ static kalmanCoreParams_t coreParams = {
+   KALMAN_CORE_DEFAULT_PARAMS_INIT
+@@ -258,6 +260,7 @@ static void kalmanTask(void* parameters) {
+     // Add process noise every loop, rather than every prediction
+     kalmanCoreAddProcessNoise(&coreData, &coreParams, nowMs);
+ 
++    tofGuardTick(&tofGuard, nowMs, quadIsFlying);
+     updateQueuedMeasurements(nowMs, quadIsFlying);
+ 
+     if (kalmanCoreFinalize(&coreData))
+@@ -265,7 +268,9 @@ static void kalmanTask(void* parameters) {
+       STATS_CNT_RATE_EVENT(&finalizeCounter);
+     }
+ 
+-    if (! kalmanSupervisorIsStateWithinBounds(&coreData)) {
++    const bool withinBounds = kalmanSupervisorIsStateWithinBounds(&coreData);
++    ddHealthEkfBounds(withinBounds);
++    if (!withinBounds) {
+       resetEstimation = true;
+ 
+       if (nowMs > warningBlockTimeMs) {
+@@ -333,13 +338,16 @@ static void updateQueuedMeasurements(const uint32_t nowMs, const bool quadIsFlyi
+         }
+         break;
+       case MeasurementTypeTOF:
+-        kalmanCoreUpdateWithTof(&coreData, &m.data.tof);
++        m.data.tof.timestamp = T2M(m.data.tof.timestamp);
++        kalmanCoreUpdateWithTofGuarded(&coreData, &m.data.tof, &tofGuard, nowMs, quadIsFlying);
++        ddHealthTofProcessed();
+         break;
+       case MeasurementTypeAbsoluteHeight:
+         kalmanCoreUpdateWithAbsoluteHeight(&coreData, &m.data.height);
+         break;
+       case MeasurementTypeFlow:
+         kalmanCoreUpdateWithFlow(&coreData, &m.data.flow, &gyroLatest);
++        ddHealthFlowProcessed();
+         break;
+       case MeasurementTypeYawError:
+         kalmanCoreUpdateWithYawError(&coreData, &m.data.yawError);
+@@ -386,6 +394,8 @@ void estimatorKalmanInit(void)
+ 
+   uint32_t nowMs = T2M(xTaskGetTickCount());
+   kalmanCoreInit(&coreData, &coreParams, nowMs);
++  tofGuardReset(&tofGuard, nowMs);
++  ddHealthEkfReset();
+ }
+ 
+ bool estimatorKalmanTest(void)
+diff --git a/src/modules/src/kalman_core/Kbuild b/src/modules/src/kalman_core/Kbuild
+index bacc492b..da699ec1 100644
+--- a/src/modules/src/kalman_core/Kbuild
++++ b/src/modules/src/kalman_core/Kbuild
+@@ -10,3 +10,4 @@ obj-y += mm_tdoa.o
+ obj-y += mm_tdoa_robust.o
+ obj-y += mm_tof.o
+ obj-y += mm_yaw_error.o
++obj-y += tof_guard.o
+diff --git a/src/modules/src/kalman_core/mm_tof.c b/src/modules/src/kalman_core/mm_tof.c
+index b7499475..7e597c24 100644
+--- a/src/modules/src/kalman_core/mm_tof.c
++++ b/src/modules/src/kalman_core/mm_tof.c
+@@ -59,3 +59,28 @@ void kalmanCoreUpdateWithTof(kalmanCoreData_t* this, tofMeasurement_t *tof)
+     kalmanCoreScalarUpdate(this, &H, measuredDistance-predictedDistance, tof->stdDev);
+   }
+ }
++
++/* Firmware-only guarded entry point. Keep the original model available to bindings
++ * and regression tests; accepted updates use exactly the original measurement math. */
++bool kalmanCoreUpdateWithTofGuarded(kalmanCoreData_t *this, tofMeasurement_t *tof,
++                                  tofGuard_t *guard, uint32_t nowMs, bool flying) {
++  float rzz = this->R[2][2];
++  bool valid = isfinite(rzz) && rzz > 0.1f && rzz <= 1.0f &&
++               isfinite(tof->stdDev) && tof->stdDev > 0.0f;
++  float projection = valid ? cosf(fmaxf(0.0f, fabsf(acosf(rzz)) - DEG_TO_RAD * 7.5f)) : 1.0f;
++  float predicted = this->S[KC_STATE_Z] / projection;
++  float variance = this->P[KC_STATE_Z][KC_STATE_Z] / (projection * projection) +
++                   tof->stdDev * tof->stdDev;
++  float vz = this->R[2][0] * this->S[KC_STATE_PX] +
++             this->R[2][1] * this->S[KC_STATE_PY] +
++             this->R[2][2] * this->S[KC_STATE_PZ];
++  float noiseScale;
++  if (!tofGuardAccept(guard, nowMs, tof->timestamp, flying, valid,
++                      tof->distance, predicted, projection, sqrtf(variance), vz, &noiseScale)) {
++    return false;
++  }
++  tofMeasurement_t accepted = *tof;
++  accepted.stdDev *= noiseScale;
++  kalmanCoreUpdateWithTof(this, &accepted);
++  return true;
++}
+diff --git a/src/modules/src/kalman_core/tof_guard.c b/src/modules/src/kalman_core/tof_guard.c
+new file mode 100644
+index 00000000..9c25f86f
+--- /dev/null
++++ b/src/modules/src/kalman_core/tof_guard.c
+@@ -0,0 +1,102 @@
++#include "tof_guard.h"
++#include <math.h>
++#include <string.h>
++
++#define MAX_AGE_MS 100u
++#define MAX_GAP_MS 100u
++#define QUALIFY_MS 200u
++#define GROUND_RESET_MS 300u
++#define HOLD_LIMIT_MS 300u
++#define ARM_HEIGHT_M 0.15f
++#define JUMP_MARGIN_M 0.03f
++#define JUMP_SPEED_MPS 2.0f
++#define MIN_RESIDUAL_M 0.06f
++#define RETURN_BAND_M 0.05f
++
++void tofGuardReset(tofGuard_t *g, uint32_t nowMs) {
++  memset(g, 0, sizeof(*g));
++  g->resetMs = nowMs;
++}
++
++void tofGuardTick(tofGuard_t *g, uint32_t nowMs, bool flying) {
++  if (flying) {
++    g->groundPending = false;
++  } else {
++    if (!g->groundPending) { g->groundPending = true; g->groundMs = nowMs; }
++    if (g->mode != TOF_GUARD_STARTUP && nowMs - g->groundMs >= GROUND_RESET_MS) {
++      tofGuardReset(g, nowMs);
++      g->groundPending = true;
++      g->groundMs = nowMs;
++    }
++  }
++  if (g->mode == TOF_GUARD_HOLD && nowMs - g->holdMs >= HOLD_LIMIT_MS) {
++    g->mode = TOF_GUARD_UNRESOLVED;
++  }
++}
++
++bool tofGuardAccept(tofGuard_t *g, uint32_t nowMs, uint32_t sampleMs,
++                    bool flying, bool valid, float distance, float prediction,
++                    float projection, float sigma, float worldVz, float *noiseScale) {
++  *noiseScale = 1.0f;
++  tofGuardTick(g, nowMs, flying);
++  /* Signed differences reject pre-reset, future and reordered samples, including wrap. */
++  if (!valid || !isfinite(distance) || distance <= 0.0f || distance >= 5.0f ||
++      !isfinite(prediction) || !isfinite(projection) || projection <= 0.0f ||
++      !isfinite(sigma) || sigma <= 0.0f || !isfinite(worldVz) ||
++      (int32_t)(sampleMs - g->resetMs) < 0 ||
++      (int32_t)(nowMs - sampleMs) < 0 || nowMs - sampleMs > MAX_AGE_MS ||
++      (g->seen && (int32_t)(sampleMs - g->previousMs) <= 0)) {
++    g->qualifying = false;
++    g->recoveryCount = 0;
++    return false;
++  }
++  uint32_t dtMs = sampleMs - g->previousMs;
++  bool continuous = g->seen && dtMs <= MAX_GAP_MS;
++  if (!continuous) { g->qualifying = false; g->recoveryCount = 0; }
++  float error = distance - prediction;
++  float jumpLimit = JUMP_MARGIN_M + JUMP_SPEED_MPS * (dtMs * 0.001f);
++  bool jump = continuous && g->previousDistance - distance > jumpLimit &&
++    (g->previousDistance - distance) - (g->previousPrediction - prediction) > jumpLimit;
++  g->seen = true;
++  g->previousMs = sampleMs;
++  g->previousDistance = distance;
++  g->previousPrediction = prediction;
++
++  if (g->mode == TOF_GUARD_STARTUP) {
++    /* No blanket near-ground exclusion. Valid ground samples still update the EKF. */
++    if (flying && distance * projection >= ARM_HEIGHT_M &&
++        prediction * projection >= ARM_HEIGHT_M && fabsf(error) <= RETURN_BAND_M &&
++        fabsf(error) <= 4.0f * sigma) {
++      if (!g->qualifying) { g->qualifying = true; g->qualifyMs = sampleMs; }
++      if (sampleMs - g->qualifyMs >= QUALIFY_MS) { g->mode = TOF_GUARD_NORMAL; }
++    } else { g->qualifying = false; }
++  } else if (g->mode == TOF_GUARD_NORMAL && (jump || !continuous) &&
++             -error > fmaxf(MIN_RESIDUAL_M, 4.0f * sigma)) {
++    g->mode = TOF_GUARD_HOLD;
++    g->holdMs = nowMs;
++    g->recoveryCount = 0;
++    return false;
++  }
++
++  if (g->mode == TOF_GUARD_HOLD || g->mode == TOF_GUARD_UNRESOLVED) {
++    /* A stable obstacle is not a floor. Do not overwrite the last accepted anchor.
++     * Extrapolation is capped; timeout NEVER forces acceptance of an obstacle. */
++    float age = fminf((sampleMs - g->anchorMs) * 0.001f, HOLD_LIMIT_MS * 0.001f);
++    float anchorDistance = (g->anchorZ + g->anchorVz * age) / projection;
++    bool floor = fabsf(error) <= RETURN_BAND_M && fabsf(error) <= 4.0f * sigma &&
++                 fabsf(distance - anchorDistance) <= RETURN_BAND_M;
++    if (!floor) { g->recoveryCount = 0; return false; }
++    if (++g->recoveryCount < 3) { return false; }
++    g->mode = TOF_GUARD_NORMAL;
++    g->recoveryCount = 0;
++    g->softenRemaining = 5;
++  }
++  if (g->softenRemaining) {
++    *noiseScale = 1.0f + 0.4f * g->softenRemaining;
++    g->softenRemaining--;
++  }
++  g->anchorZ = distance * projection;
++  g->anchorVz = worldVz;
++  g->anchorMs = sampleMs;
++  return true;
++}
+diff --git a/src/modules/src/supervisor.c b/src/modules/src/supervisor.c
+index a24a7e3c..648cadb2 100644
+--- a/src/modules/src/supervisor.c
++++ b/src/modules/src/supervisor.c
+@@ -537,7 +537,11 @@ static supervisorConditionBits_t updateAndPopulateConditions(SupervisorMem_t* th
+   return conditions;
+ }
+ 
++/* Observed permissions and combined emergency condition, never control inputs. */
++static uint8_t ddSafetyFlags;
+ static void updateLogData(SupervisorMem_t* this, const supervisorConditionBits_t conditions) {
++  ddSafetyFlags = (supervisorAreMotorsAllowedToRun() ? 1u : 0u)
++      | ((conditions & SUPERVISOR_CB_EMERGENCY_STOP) ? 2u : 0u);
+   this->canFly = supervisorCanFly();
+   this->isFlying = (this->state == supervisorStateFlying) || (this->state == supervisorStateWarningLevelOut);
+   this->isTumbled = (conditions & SUPERVISOR_CB_IS_TUMBLED) != 0;
+@@ -766,3 +770,7 @@ PARAM_ADD(PARAM_UINT16 | PARAM_PERSISTENT, spinupTimeout, &armingSpinupTimeoutDu
+ PARAM_ADD(PARAM_FLOAT | PARAM_PERSISTENT, crashDetectGs, &crashDetectionGs)
+ 
+ PARAM_GROUP_STOP(supervisor)
++
++LOG_GROUP_START(ddSafety)
++LOG_ADD(LOG_UINT8, flags, &ddSafetyFlags)
++LOG_GROUP_STOP(ddSafety)
+diff --git a/tools/dynamic_drone/host/dd_telemetry_config.py b/tools/dynamic_drone/host/dd_telemetry_config.py
+new file mode 100644
+index 00000000..f996879c
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_config.py
+@@ -0,0 +1,38 @@
++"""Source-audited float transport. No control/parameter writes."""
++from dataclasses import dataclass
++SIZES = {'float': 4, 'uint32_t': 4, 'uint16_t': 2, 'int16_t': 2, 'uint8_t': 1, 'int8_t': 1}
++@dataclass(frozen=True)
++class Block:
++    name: str
++    period_ms: int
++    variables: tuple
++
++def fields(group, names, kind='float'):
++    return tuple((f'{group}.{n}', kind) for n in names.split())
++BLOCKS = (
++    Block('A', 50, fields('stateEstimate', 'x y z vx vy vz')),
++    Block('B', 50, fields('stateEstimate', 'qx qy qz qw')),
++    Block('C', 50, fields('gyro', 'x y z') + fields('kalman', 'statePX statePY statePZ')),
++    Block('D', 100, fields('motion', 'deltaX deltaY', 'int16_t') + fields('motion', 'squal outlierCount', 'uint8_t') + fields('ddHealth', 'flowHealth flowReadCnt flowRejectCnt flowProcCnt', 'uint32_t')),
++    Block('E', 100, fields('range', 'zrange', 'uint16_t') + fields('ddHealth', 'tofHealth tofProcCnt', 'uint32_t')),
++    Block('F', 100, fields('kalman', 'varX varY varZ') + fields('ddHealth', 'ekfBounds estimator', 'uint8_t') + fields('ddHealth', 'ekfResetCnt', 'uint32_t')),
++    Block('G', 200, fields('pm', 'vbat') + fields('pm', 'batteryLevel', 'uint8_t') + fields('pm', 'state', 'int8_t') + fields('supervisor', 'info', 'uint16_t') + fields('ddSafety', 'flags', 'uint8_t')),
++    Block('H', 200, fields('ddHealth', 'uptimeMs', 'uint32_t') + fields('estimator', 'rtApnd rtRej')),
++)
++
++def select_blocks(toc_types):
++    """Missing fields are unavailable, type mismatches fail closed."""
++    selected, missing = [], []
++    for b in BLOCKS:
++        variables = []
++        for name, kind in b.variables:
++            if name not in toc_types:
++                missing.append(name)
++            elif toc_types[name] != kind:
++                raise ValueError(f'{name}: expected {kind}, got {toc_types[name]}')
++            else:
++                variables.append((name, kind))
++        if variables:
++            assert sum(SIZES[t] for _, t in variables) <= 26
++            selected.append(Block(b.name, b.period_ms, tuple(variables)))
++    return selected, missing
+diff --git a/tools/dynamic_drone/host/dd_telemetry_health.py b/tools/dynamic_drone/host/dd_telemetry_health.py
+new file mode 100644
+index 00000000..fecdfb78
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_health.py
+@@ -0,0 +1,40 @@
++import math
++
++def normalize(q):
++    if len(q) != 4 or not all(math.isfinite(v) for v in q):
++        raise ValueError('invalid quaternion')
++    norm = math.sqrt(sum(v*v for v in q))
++    if not 0.5 <= norm <= 1.5:
++        raise ValueError('quaternion norm outside [0.5, 1.5]')
++    return tuple(v/norm for v in q)
++
++def world_to_body(v, q):
++    if len(v) != 3 or not all(math.isfinite(a) for a in v):
++        raise ValueError('invalid velocity')
++    x,y,z,w = normalize(q)
++    # R maps body to local world in kalmanCoreExternalizeState. Invert with R^T.
++    r = ((1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)),
++         (2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)),
++         (2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)))
++    return tuple(sum(r[j][i]*v[j] for j in range(3)) for i in range(3))
++
++def counter_delta(new, old, bits=32):
++    return (new-old) & ((1 << bits)-1)
++
++def sensor_health(word, host_age_ms, stale_ms=300):
++    if word is None:
++        return {'state': 'UNAVAILABLE', 'valid': None, 'age_ms': None, 'status': None}
++    age = word & 65535
++    seen, valid, error = bool(word & (1<<25)), bool(word & (1<<24)), bool(word & (1<<26))
++    state = 'UNKNOWN' if not seen else 'VALID'
++    if error or ((seen or word & (1<<27)) and not valid): state = 'INVALID'
++    if host_age_ms > stale_ms or (seen and age + host_age_ms > stale_ms): state = 'STALE'
++    return {'state': state, 'valid': valid if seen or error or word & (1<<27) else None,
++            'age_ms': age, 'effective_age_ms': age + host_age_ms,
++            'status': (word >> 16) & 255, 'api_error': error}
++
++SUPERVISOR = ('can_arm','armed','auto_arming','can_fly','flying','tumbled',
++              'locked','crashed','high_level_active','trajectory_finished',
++              'high_level_disabled','deck_fault')
++def supervisor_flags(value):
++    return None if value is None else {name: bool(value & (1<<i)) for i,name in enumerate(SUPERVISOR)}
+diff --git a/tools/dynamic_drone/host/dd_telemetry_receiver.py b/tools/dynamic_drone/host/dd_telemetry_receiver.py
+new file mode 100644
+index 00000000..db1d2dd0
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_receiver.py
+@@ -0,0 +1,87 @@
++#!/usr/bin/env python3
++"""Read-only CRTP logging receiver. Importing this module never opens radio."""
++import argparse
++from dataclasses import asdict
++import json
++from pathlib import Path
++import threading
++import time
++from dd_telemetry_config import select_blocks
++from dd_telemetry_types import Store
++
++def clean_json(value):
++    import math
++    if isinstance(value, float) and not math.isfinite(value): return None
++    if isinstance(value, dict): return {k:clean_json(v) for k,v in value.items()}
++    if isinstance(value, (list,tuple)): return [clean_json(v) for v in value]
++    return value
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--uri', default='radio://0/80/2M')
++    parser.add_argument('--seconds', type=float, default=30)
++    parser.add_argument('--output', type=Path, default=Path('dd_telemetry.jsonl'))
++    args = parser.parse_args()
++    if args.seconds <= 0: parser.error('--seconds must be positive')
++    # Exclusive creation preserves previous captures. No radio is opened on failure.
++    with args.output.open('x') as output:
++        import cflib.crtp
++        from cflib.crazyflie import Crazyflie
++        from cflib.crazyflie.syncCrazyflie import SyncCrazyflie
++        from cflib.crazyflie.log import LogConfig
++        cflib.crtp.init_drivers()
++        lock = threading.RLock()
++        stop = threading.Event()
++        state = {'store':None}
++        def emit(row):
++            output.write(json.dumps(clean_json(row), allow_nan=False)+'\n')
++        def lost(uri, message='disconnected'):
++            with lock:
++                if state['store']: state['store'].connected = False
++                emit({'event':'connection_lost','message':message,'host_monotonic_ns':time.monotonic_ns()})
++            stop.set()
++        cf = Crazyflie()
++        cf.connection_lost.add_callback(lost)
++        cf.disconnected.add_callback(lost)
++        with SyncCrazyflie(args.uri, cf=cf) as scf:
++            toc = {f'{group}.{name}':element.ctype for group,items in cf.log.toc.toc.items() for name,element in items.items()}
++            blocks,missing = select_blocks(toc)
++            if not blocks: raise RuntimeError('No supported telemetry logs')
++            store = state['store'] = Store(blocks)
++            store.connected = True
++            emit({'event':'configuration','missing':missing,'compatibility_mode':bool(missing),
++                  'blocks':[asdict(b) for b in blocks], 'session_id':store.session})
++            print('Compatibility mode' if missing else 'Extended telemetry', 'missing:',missing)
++            configs = []
++            def received(timestamp, data, config):
++                with lock:
++                    now = time.monotonic_ns()
++                    accepted = store.ingest(config.name,timestamp,data,now)
++                    emit({'event':'sample','block':config.name,'firmware_timestamp_ms24':timestamp,
++                          'host_monotonic_ns':now,'accepted':accepted,'data':data})
++            def error(config, message):
++                with lock: emit({'event':'log_error','block':config.name,'message':message})
++                stop.set()
++            try:
++                for b in blocks:
++                    config = LogConfig(b.name,b.period_ms)
++                    for name,kind in b.variables: config.add_variable(name,kind)
++                    cf.log.add_config(config)
++                    config.data_received_cb.add_callback(received)
++                    config.error_cb.add_callback(error)
++                    configs.append(config)
++                    config.start()
++                deadline = time.monotonic()+args.seconds
++                while time.monotonic() < deadline and not stop.wait(0.05):
++                    with lock:
++                        emit({'event':'snapshot', **asdict(store.snapshot(time.monotonic_ns()))})
++                        output.flush()
++            finally:
++                with lock:
++                    store.connected = False
++                    emit({'event':'snapshot', **asdict(store.snapshot(time.monotonic_ns()))})
++                for config in configs:
++                    try: config.stop(); config.delete()
++                    except Exception as exc:
++                        with lock: emit({'event':'cleanup_error','message':str(exc)})
++if __name__ == '__main__': main()
+diff --git a/tools/dynamic_drone/host/dd_telemetry_selftest.py b/tools/dynamic_drone/host/dd_telemetry_selftest.py
+new file mode 100644
+index 00000000..e981e0bd
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_selftest.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python3
++import math
++import unittest
++from dd_telemetry_health import *
++from dd_telemetry_config import *
++from dd_telemetry_types import Store
++
++class Tests(unittest.TestCase):
++    def close(self,a,b):
++        for x,y in zip(a,b): self.assertAlmostEqual(x,y,places=6)
++    def test_rotations(self):
++        s=math.sqrt(.5)
++        self.close(world_to_body((1,2,3),(0,0,0,1)),(1,2,3))
++        self.close(world_to_body((1,0,0),(0,0,s,s)),(0,-1,0))
++        self.close(world_to_body((1,0,0),(0,0,-s,s)),(0,1,0))
++        self.close(world_to_body((0,1,0),(s,0,0,s)),(0,0,-1))
++        self.close(world_to_body((0,0,1),(0,s,0,s)),(-1,0,0))
++    def test_invalid(self):
++        for q in ((0,0,0,0),(0,0,0,2),(math.nan,0,0,1),(0,math.inf,0,1)):
++            with self.assertRaises(ValueError): normalize(q)
++        for x in (math.nan,math.inf):
++            with self.assertRaises(ValueError): world_to_body((x,0,0),(0,0,0,1))
++    def test_layout_and_compatibility(self):
++        full = dict(v for b in BLOCKS for v in b.variables)
++        blocks,missing = select_blocks(full)
++        self.assertFalse(missing); self.assertEqual(len(blocks),8)
++        self.assertLessEqual(sum(len(b.variables) for b in blocks),128)
++        self.assertTrue(all(sum(SIZES[t] for _,t in b.variables)<=26 for b in blocks))
++        old = {n:t for n,t in full.items() if not n.startswith('ddHealth.')}
++        blocks,missing=select_blocks(old)
++        self.assertTrue(missing)
++        self.assertEqual(sensor_health(None,0)['state'],'UNAVAILABLE')
++        old['stateEstimate.x']='uint16_t'
++        with self.assertRaises(ValueError): select_blocks(old)
++    def test_health(self):
++        for status in (0,176):
++            word = (status<<16)|(1<<25)|(1<<24)|10
++            self.assertEqual(sensor_health(word,10)['state'],'VALID')
++            self.assertEqual(sensor_health(word & ~(1<<24),10)['state'],'INVALID')
++            self.assertEqual(sensor_health(word,400)['state'],'STALE')
++        self.assertEqual(sensor_health(65535,0)['state'],'UNKNOWN')
++        self.assertEqual(sensor_health(1<<26,0)['state'],'INVALID')
++    def test_timestamp_counter_and_stale(self):
++        s=Store(BLOCKS);s.connected=True
++        s.ingest('A',0xfffff0,{},0)
++        s.ingest('A',34,{},50_000_000)
++        self.assertEqual(s.stats['A']['estimated_missing'],0)
++        self.assertFalse(s.ingest('A',34,{},51_000_000))
++        self.assertFalse(s.ingest('A',33,{},52_000_000))
++        self.assertTrue(s.snapshot(100_000_000).valid_by_block['A'])
++        self.assertFalse(s.snapshot(250_000_000).valid_by_block['A'])
++        self.assertEqual(counter_delta(0,0xffffffff),1)
++    def test_reset_and_session(self):
++        s=Store(BLOCKS); s.connected=True
++        s.ingest('F',100,{'ddHealth.ekfResetCnt':0xffffffff},0)
++        s.ingest('A',110,{},0)
++        s.ingest('F',200,{'ddHealth.ekfResetCnt':0},0)
++        self.assertEqual(s.reset_events,1);self.assertNotIn('A',s.samples)
++        s.ingest('H',300,{'ddHealth.uptimeMs':10000},0)
++        old=s.session
++        s.ingest('H',10,{'ddHealth.uptimeMs':10},0)
++        self.assertNotEqual(s.session,old);self.assertEqual(s.reboot_suspicions,1)
++    def test_snapshot_conversion_and_skew(self):
++        s=Store(BLOCKS);s.connected=True
++        s.ingest('A',100,dict(zip(('stateEstimate.'+k for k in 'x y z vx vy vz'.split()),(1,2,3,1,0,0))),0)
++        s.ingest('B',100,dict(zip(('stateEstimate.'+k for k in 'qx qy qz qw'.split()),(0,0,0,1))),0)
++        self.close(s.snapshot(0).values['velocity_body_mps'],(1,0,0))
++        s.ingest('B',200,{'stateEstimate.qx':0,'stateEstimate.qy':0,'stateEstimate.qz':0,'stateEstimate.qw':1},0)
++        self.assertIsNone(s.snapshot(0).values['velocity_body_mps'])
++        self.assertIsNone(s.snapshot(0).boot_id)
++    def test_supervisor(self):
++        self.assertTrue(supervisor_flags(2)['armed'])
++        self.assertFalse(supervisor_flags(1)['armed'])
++        self.assertTrue(supervisor_flags(2048)['deck_fault'])
++
++if __name__ == '__main__': unittest.main(verbosity=2)
+diff --git a/tools/dynamic_drone/host/dd_telemetry_types.py b/tools/dynamic_drone/host/dd_telemetry_types.py
+new file mode 100644
+index 00000000..72aec7fd
+--- /dev/null
++++ b/tools/dynamic_drone/host/dd_telemetry_types.py
+@@ -0,0 +1,118 @@
++"""Per-block samples; snapshots never assert simultaneous sensor acquisition."""
++from dataclasses import dataclass, field
++import math
++import uuid
++from dd_telemetry_health import normalize, world_to_body, sensor_health, supervisor_flags, counter_delta
++
++@dataclass
++class TelemetrySnapshot:
++    host_receive_time_ns: int
++    session_id: str
++    boot_id: object = None  # Firmware has no reliable boot identifier.
++    values: dict = field(default_factory=dict)
++    source_timestamp_by_block: dict = field(default_factory=dict)
++    valid_by_block: dict = field(default_factory=dict)
++    age_by_block: dict = field(default_factory=dict)
++    diagnostics: dict = field(default_factory=dict)
++
++class Store:
++    def __init__(self, blocks):
++        self.blocks = {b.name:b for b in blocks}
++        self.samples = {}
++        self.last_timestamp = {}
++        self.unwrapped = {}
++        self.stats = {b.name:dict(duplicates=0, reordered=0, estimated_missing=0) for b in blocks}
++        self.session = str(uuid.uuid4())
++        self.connected = False
++        self.last_reset = self.last_uptime = None
++        self.reset_events = self.reboot_suspicions = 0
++
++    def ingest(self, name, timestamp, data, now):
++        timestamp &= 0xffffff
++        old = self.last_timestamp.get(name)
++        if old is not None:
++            delta = counter_delta(timestamp, old, 24)
++            if delta == 0:
++                self.stats[name]['duplicates'] += 1
++                return False
++            if delta > 0x800000:
++                # Ambiguous reboot/reordering; never silently mix epochs.
++                self.stats[name]['reordered'] += 1
++                if name != 'H': return False
++        uptime = data.get('ddHealth.uptimeMs')
++        if uptime is not None and self.last_uptime is not None:
++            d = counter_delta(uptime, self.last_uptime)
++            if d > 0x80000000:
++                self.reboot_suspicions += 1
++                self.session = str(uuid.uuid4())
++                self.samples.clear(); self.last_timestamp.clear(); self.unwrapped.clear()
++                self.last_reset = None
++                old = None
++        if old is not None and counter_delta(timestamp, old, 24) > 0x800000:
++            return False
++        if uptime is not None: self.last_uptime = uptime
++        reset = data.get('ddHealth.ekfResetCnt')
++        if reset is not None:
++            if self.last_reset is not None and reset != self.last_reset:
++                self.reset_events += counter_delta(reset, self.last_reset)
++                # Invalidate all state collected before observing reset.
++                for k in ('A','B','C'): self.samples.pop(k, None)
++            self.last_reset = reset
++        if old is not None and counter_delta(timestamp, old, 24) < 0x800000:
++            delta = counter_delta(timestamp, old, 24)
++            self.stats[name]['estimated_missing'] += max(0, round(delta/self.blocks[name].period_ms)-1)
++        self.unwrapped[name] = timestamp if old is None else self.unwrapped[name] + counter_delta(timestamp, old, 24)
++        self.last_timestamp[name] = timestamp
++        self.samples[name] = (timestamp, now, dict(data))
++        return True
++
++    def snapshot(self, now):
++        out = TelemetrySnapshot(now, self.session)
++        raw = {}
++        for name,b in self.blocks.items():
++            sample = self.samples.get(name)
++            age = None if sample is None else (now-sample[1])/1e6
++            out.age_by_block[name] = age
++            out.valid_by_block[name] = bool(self.connected and age is not None and age <= 3*b.period_ms)
++            if sample:
++                out.source_timestamp_by_block[name] = {'firmware_log_ms24':sample[0], 'firmware_log_unwrapped_ms':self.unwrapped[name], 'host_monotonic_ns':sample[1]}
++                raw.update(sample[2])
++        def vector(prefix, keys):
++            a = [raw.get(prefix+'.'+k) for k in keys.split()]
++            return tuple(a) if all(v is not None and math.isfinite(v) for v in a) else None
++        v = out.values
++        v['position_world_m'] = vector('stateEstimate','x y z')
++        v['velocity_world_mps'] = vector('stateEstimate','vx vy vz')
++        v['kalman_velocity_body_mps'] = vector('kalman','statePX statePY statePZ')
++        v['quaternion_xyzw'] = None
++        q = vector('stateEstimate','qx qy qz qw')
++        if q:
++            try: v['quaternion_xyzw'] = normalize(q)
++            except ValueError: pass
++        v['velocity_body_mps'] = None
++        if v['velocity_world_mps'] and v['quaternion_xyzw'] and all(out.valid_by_block.get(k) for k in ('A','B')):
++            ta,tb = (self.samples[k][0] for k in ('A','B'))
++            skew = min(counter_delta(ta,tb,24),counter_delta(tb,ta,24))
++            if skew <= 50: v['velocity_body_mps'] = world_to_body(v['velocity_world_mps'],v['quaternion_xyzw'])
++        gyro = vector('gyro','x y z')
++        v['angular_velocity_body_radps'] = None if gyro is None else tuple(math.radians(x) for x in gyro)
++        v['tof_range_m'] = raw.get('range.zrange')/1000 if 'range.zrange' in raw else None
++        for sensor,block in (('flow','D'),('tof','E')):
++            h = sensor_health(raw.get('ddHealth.'+sensor+'Health'), out.age_by_block.get(block) or 0)
++            if not self.connected and h['state'] != 'UNAVAILABLE': h['state']='STALE'
++            v[sensor+'_health'] = h
++        for key,source in {'flow_dx':'motion.deltaX','flow_dy':'motion.deltaY','flow_squal':'motion.squal',
++                           'battery_voltage':'pm.vbat','battery_level':'pm.batteryLevel','battery_state':'pm.state',
++                           'ekf_reset_counter':'ddHealth.ekfResetCnt','ekf_bounds':'ddHealth.ekfBounds',
++                           'estimator':'ddHealth.estimator'}.items(): v[key]=raw.get(source)
++        safety = raw.get('ddSafety.flags')
++        v['motors_allowed'] = None if safety is None else bool(safety & 1)
++        v['emergency_stop'] = None if safety is None else bool(safety & 2)
++        v['ekf_variance'] = vector('kalman','varX varY varZ')
++        v['ekf_health'] = 'UNKNOWN' # Bounds/variance cannot establish overall estimator health.
++        v['supervisor_state'] = supervisor_flags(raw.get('supervisor.info'))
++        v['arm_state'] = None if v['supervisor_state'] is None else v['supervisor_state']['armed']
++        v['raw'] = raw
++        out.diagnostics = {'connected': self.connected, 'blocks':self.stats,
++                           'reset_events':self.reset_events,'reboot_suspicions':self.reboot_suspicions}
++        return out
+diff --git a/tools/dynamic_drone/tests/stubs/FreeRTOS.h b/tools/dynamic_drone/tests/stubs/FreeRTOS.h
+new file mode 100644
+index 00000000..4a613d9c
+--- /dev/null
++++ b/tools/dynamic_drone/tests/stubs/FreeRTOS.h
+@@ -0,0 +1,4 @@
++#include <stdint.h>
++#define T2M(t) (t)
++#define taskENTER_CRITICAL() ((void)0)
++#define taskEXIT_CRITICAL() ((void)0)
+diff --git a/tools/dynamic_drone/tests/stubs/estimator.h b/tools/dynamic_drone/tests/stubs/estimator.h
+new file mode 100644
+index 00000000..46c40835
+--- /dev/null
++++ b/tools/dynamic_drone/tests/stubs/estimator.h
+@@ -0,0 +1 @@
++static inline int stateEstimatorGetType(void) { return 2; }
+diff --git a/tools/dynamic_drone/tests/stubs/log.h b/tools/dynamic_drone/tests/stubs/log.h
+new file mode 100644
+index 00000000..de43942d
+--- /dev/null
++++ b/tools/dynamic_drone/tests/stubs/log.h
+@@ -0,0 +1,5 @@
++typedef struct { union { uint32_t (*acquireUInt32)(uint32_t,void*); uint8_t (*acquireUInt8)(uint32_t,void*); }; void *data; } logByFunction_t;
++#define LOG_GROUP_START(x)
++#define LOG_GROUP_STOP(x)
++#define LOG_ADD(a,b,c)
++#define LOG_ADD_BY_FUNCTION(a,b,c)
+diff --git a/tools/dynamic_drone/tests/stubs/task.h b/tools/dynamic_drone/tests/stubs/task.h
+new file mode 100644
+index 00000000..1b388603
+--- /dev/null
++++ b/tools/dynamic_drone/tests/stubs/task.h
+@@ -0,0 +1,2 @@
++extern uint32_t testTick;
++#define xTaskGetTickCount() testTick
+diff --git a/tools/dynamic_drone/tests/test_health.c b/tools/dynamic_drone/tests/test_health.c
+new file mode 100644
+index 00000000..3de047ae
+--- /dev/null
++++ b/tools/dynamic_drone/tests/test_health.c
+@@ -0,0 +1,37 @@
++/* Execute actual firmware diagnostic implementation with RTOS/log stubs. */
++#include <assert.h>
++#include <stdio.h>
++#include "../../../src/modules/src/dd_health.c"
++uint32_t testTick;
++int main(void) {
++  assert((sensorWord(0,&flow)&65535)==65535);
++  assert(!(sensorWord(0,&flow)&(1u<<25)));
++  testTick=100;
++  ddHealthFlow(0xB0,true,false,false);
++  assert(sensorWord(0,&flow)==((0xBu<<24)|(0xB0u<<16)));
++  testTick=110;
++  ddHealthFlow(0,false,true,false);
++  assert((sensorWord(0,&flow)&65535)==10);
++  assert(!(sensorWord(0,&flow)&(1u<<24)));
++  assert(flowReads==2 && flowRejected==1);
++  ddHealthTof(0,true,false);
++  testTick=120;
++  ddHealthTof(2,false,false);
++  assert((sensorWord(0,&tof)&65535)==10);
++  ddHealthTof(255,false,true);
++  assert(sensorWord(0,&tof)&(1u<<26));
++  testTick=80000;
++  assert((sensorWord(0,&tof)&65535)==65535);
++  testTick=0xfffffff0;
++  ddHealthTof(0,true,false);
++  testTick=0x10;
++  assert((sensorWord(0,&tof)&65535)==32);
++  resets=0xffffffff;
++  ddHealthEkfReset(); assert(resets==0 && bounds==0);
++  ddHealthEkfBounds(false); assert(bounds==2);
++  ddHealthEkfBounds(true); assert(bounds==1);
++  flowProcessed=0xffffffff;
++  ddHealthFlowProcessed(); assert(flowProcessed==0);
++  ddHealthTofProcessed(); assert(tofProcessed==1);
++  puts("PASS: firmware sensor transitions, age saturation/wrap, counters and reset");
++}
+diff --git a/tools/dynamic_drone/tests/validate_elf.py b/tools/dynamic_drone/tests/validate_elf.py
+new file mode 100644
+index 00000000..30962372
+--- /dev/null
++++ b/tools/dynamic_drone/tests/validate_elf.py
+@@ -0,0 +1,21 @@
++#!/usr/bin/env python3
++"""Validate actual linked log types using firmware numeric type IDs."""
++from pathlib import Path
++import sys
++ROOT=Path(__file__).resolve().parents[3]
++sys.path[:0]=[str(ROOT/'tools/verify'),str(ROOT/'tools/dynamic_drone/host')]
++from elf_sanity import ElfFile,check_structs
++from dd_telemetry_config import BLOCKS,SIZES
++TYPES={'uint8_t':1,'uint16_t':2,'uint32_t':3,'int8_t':4,'int16_t':5,'float':7}
++with (ROOT/'build/cf2.elf').open('rb') as f:
++    logs=check_structs(ElfFile(f),'log',False)
++for b in BLOCKS:
++    size=sum(SIZES[t] for _,t in b.variables)
++    assert size<=26
++    for name,kind in b.variables:
++        assert name in logs, name
++        assert logs[name]&15 == TYPES[kind], (name,kind,logs[name]&15)
++    print(f'{b.name}: {size} bytes, {1000/b.period_ms:g} Hz, types match ELF')
++assert len([n for n in logs if n.startswith('ddHealth.')])==10
++assert 'ddSafety.flags' in logs
++print(f'PASS: {len(logs)} unique linked logs; ddHealth 10 + ddSafety 1; all configured types verified')
+diff --git a/tools/tof_guard/tests/run_native.py b/tools/tof_guard/tests/run_native.py
+new file mode 100644
+index 00000000..d5306c49
+--- /dev/null
++++ b/tools/tof_guard/tests/run_native.py
+@@ -0,0 +1,24 @@
++#!/usr/bin/env python3
++"""Compile and execute actual firmware Kalman/CMSIS with synthetic inputs."""
++from pathlib import Path
++import subprocess, tempfile
++root = Path(__file__).resolve().parents[3]
++includes = ['tools/tof_guard/tests/stubs','src/modules/interface','src/modules/interface/kalman_core',
++ 'src/hal/interface','src/utils/interface/lighthouse','src/utils/interface','src/platform/interface',
++ 'src/config','src/drivers/interface','build/include/generated',
++ 'vendor/CMSIS/CMSIS/DSP/Include','vendor/CMSIS/CMSIS/Core/Include']
++base = ['cc','-std=gnu11','-O1','-g','-DUNIT_TEST_MODE','-fno-strict-aliasing',
++        '-Wno-pointer-to-int-cast','-fsanitize=undefined','-fno-sanitize-recover=all']
++base += ['-I'+str(root/p) for p in includes]
++paths = ['tools/tof_guard/tests/test_guard.c','src/modules/src/kalman_core/tof_guard.c',
++ 'src/modules/src/kalman_core/mm_tof.c','src/modules/src/kalman_core/mm_flow.c',
++ 'src/modules/src/kalman_core/kalman_core.c','src/utils/src/num.c']
++cmsis = root/'vendor/CMSIS/CMSIS/DSP/Source'
++for family,names in {'BasicMathFunctions':['add','dot_prod','scale','sub'],
++ 'MatrixFunctions':['mat_mult','mat_scale','mat_trans'],'FastMathFunctions':['cos','sin']}.items():
++ paths += [str(cmsis/family/('arm_'+n+'_f32.c')) for n in names]
++paths += [str(cmsis/'CommonTables/arm_common_tables.c')]
++with tempfile.TemporaryDirectory(prefix='tof-guard-test-') as temp:
++ binary = str(Path(temp)/'test')
++ subprocess.run(base+[str(root/p) for p in paths]+['-lm','-o',binary],check=True)
++ subprocess.run([binary],check=True)
+diff --git a/tools/tof_guard/tests/stubs/FreeRTOS.h b/tools/tof_guard/tests/stubs/FreeRTOS.h
+new file mode 100644
+index 00000000..4a613d9c
+--- /dev/null
++++ b/tools/tof_guard/tests/stubs/FreeRTOS.h
+@@ -0,0 +1,4 @@
++#include <stdint.h>
++#define T2M(t) (t)
++#define taskENTER_CRITICAL() ((void)0)
++#define taskEXIT_CRITICAL() ((void)0)
+diff --git a/tools/tof_guard/tests/stubs/task.h b/tools/tof_guard/tests/stubs/task.h
+new file mode 100644
+index 00000000..1b388603
+--- /dev/null
++++ b/tools/tof_guard/tests/stubs/task.h
+@@ -0,0 +1,2 @@
++extern uint32_t testTick;
++#define xTaskGetTickCount() testTick
+diff --git a/tools/tof_guard/tests/test_guard.c b/tools/tof_guard/tests/test_guard.c
+new file mode 100644
+index 00000000..d1f5ca6d
+--- /dev/null
++++ b/tools/tof_guard/tests/test_guard.c
+@@ -0,0 +1,239 @@
++/* Synthetic sequences against actual Kalman scalar/prediction and CMSIS math.
++ * This is NOT a physical flight or sensor timing simulation. */
++#include <assert.h>
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "mm_tof.h"
++#include "mm_flow.h"
++#include "physicalConstants.h"
++#include "kalman_core_params_defaults.h"
++
++void assertFail(char *exp, char *file, int line) { fprintf(stderr,"ASSERT %s:%d %s\n",file,line,exp); abort(); }
++uint32_t testTick;
++static kalmanCoreData_t core;
++static kalmanCoreParams_t params = { KALMAN_CORE_DEFAULT_PARAMS_INIT };
++static tofGuard_t guard;
++static unsigned tests;
++#define CHECK(name) do { printf("PASS: %s\n", name); tests++; } while(0)
++
++static void init(uint32_t now, float z) {
++  testTick = now;
++  kalmanCoreInit(&core, &params, now);
++  core.S[KC_STATE_Z] = z;
++  memset(core.P, 0, sizeof(core.P));
++  for (int i=0; i<KC_STATE_DIM; i++) core.P[i][i] = 0.0001f;
++  tofGuardReset(&guard, now);
++}
++static bool sample(float distance, bool flying) {
++  testTick += 25;
++  tofMeasurement_t t = {.timestamp=testTick, .distance=distance, .stdDev=.01f};
++  return kalmanCoreUpdateWithTofGuarded(&core, &t, &guard, testTick, flying);
++}
++static void arm(void) {
++  init(1000, .8f);
++  for (int i=0; i<10; i++) assert(sample(.8f,true));
++  assert(guard.mode == TOF_GUARD_NORMAL);
++}
++int main(void) {
++  setvbuf(stdout,NULL,_IONBF,0);
++  init(0, .02f);
++  for (int i=0;i<30;i++) assert(sample(.02f,false));
++  assert(guard.mode == TOF_GUARD_STARTUP);
++  CHECK("valid 2cm ground measurements update without isolation");
++
++  init(0, .02f);
++  for (int i=0;i<12;i++) assert(!sample(i%2 ? NAN : 0,false));
++  assert(sample(.02f,false));
++  for (int i=0;i<30;i++) {
++    core.S[KC_STATE_Z]=.02f+i*.01f;
++    assert(sample(core.S[KC_STATE_Z],true));
++  }
++  assert(guard.mode == TOF_GUARD_NORMAL);
++  CHECK("ground invalid measurements do not latch; takeoff qualifies above 15cm");
++
++  init(0,.8f);
++  for(int i=0;i<10;i++) assert(sample(.8f,false));
++  assert(guard.mode==TOF_GUARD_STARTUP);
++  for(int i=0;i<8;i++) assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_STARTUP);
++  assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  CHECK("arming requires flying and full 200ms qualification");
++
++  arm();
++  float oldS[KC_STATE_DIM], oldP[KC_STATE_DIM][KC_STATE_DIM];
++  memcpy(oldS,core.S,sizeof oldS); memcpy(oldP,core.P,sizeof oldP);
++  assert(!sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_HOLD);
++  assert(!memcmp(oldS,core.S,sizeof oldS)); assert(!memcmp(oldP,core.P,sizeof oldP));
++  CHECK("first obstacle sample rejected with exactly unchanged state and covariance");
++
++  for(int i=0;i<20;i++) assert(!sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_UNRESOLVED);
++  assert(fabsf(core.S[KC_STATE_Z]-.8f)<1e-6f);
++  CHECK("stable obstacle and timeout never force fusion");
++  core.S[KC_STATE_Z]=.35f;
++  assert(!sample(.35f,true));
++  CHECK("prediction drifting onto obstacle cannot replace accepted-floor anchor");
++  core.S[KC_STATE_Z]=.8f;
++  assert(!sample(.8f,true)); assert(!sample(.8f,true)); assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL && guard.softenRemaining==4);
++  for(int i=0;i<4;i++) assert(sample(.8f,true));
++  assert(guard.softenRemaining==0);
++  CHECK("three new floor samples recover including unresolved; five-update soft start");
++
++  arm(); assert(!sample(.35f,true));
++  assert(!sample(.8f,true)); assert(!sample(NAN,true));
++  assert(!sample(.8f,true)); assert(!sample(.8f,true)); assert(sample(.8f,true));
++  CHECK("invalid input breaks recovery streak");
++
++  arm(); assert(!sample(.35f,true));
++  assert(!sample(.8f,true)); testTick+=150;
++  assert(!sample(.8f,true)); assert(!sample(.8f,true)); assert(sample(.8f,true));
++  CHECK("measurement gap breaks recovery streak");
++
++  arm(); assert(!sample(.35f,true));
++  tofGuardTick(&guard,testTick+301,true);
++  assert(guard.mode==TOF_GUARD_UNRESOLVED);
++  CHECK("timeout advances even with no ToF arrivals");
++
++  arm();
++  for(int i=1;i<=35;i++) {
++    core.S[KC_STATE_Z]=.8f-.02f*i;
++    core.S[KC_STATE_PZ]=-.8f;
++    assert(sample(core.S[KC_STATE_Z],true));
++  }
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  for(int i=1;i<=4;i++) {
++    core.S[KC_STATE_Z]=.1f-.02f*i;
++    assert(sample(core.S[KC_STATE_Z],true));
++  }
++  for(int i=0;i<14;i++) assert(sample(.02f,false));
++  assert(guard.mode==TOF_GUARD_STARTUP);
++  CHECK("normal descent and landing remain accepted; sustained nonflight resets guard");
++
++  arm(); assert(!sample(.35f,true));
++  assert(!sample(.35f,false)); assert(!sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_HOLD);
++  CHECK("brief flying-flag dropout cannot release obstacle hold");
++
++  arm();
++  core.S[KC_STATE_Z]=.35f;
++  assert(sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  CHECK("large distance change explained by prediction is not classified as obstacle");
++
++  arm();
++  core.R[2][2]=.5f;
++  float projection=cosf(acosf(.5f)-DEG_TO_RAD*7.5f);
++  assert(sample(.8f/projection,true));
++  core.R[2][2]=1;
++  assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  CHECK("tilt-induced range shortening follows original projection model");
++
++  arm();
++  tofMeasurement_t t={.timestamp=testTick-101,.distance=.35f,.stdDev=.01f};
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick,true));
++  t.timestamp=testTick+1;
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick,true));
++  t.timestamp=testTick;
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick,true));
++  CHECK("stale future and duplicate timestamps rejected");
++
++  arm(); assert(!sample(.35f,true));
++  tofGuardReset(&guard,testTick+1);
++  t.timestamp=testTick; t.distance=.8f;
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick+1,true));
++  assert(sample(.02f,false));
++  assert(guard.mode==TOF_GUARD_STARTUP);
++  CHECK("EKF reset clears hold and rejects pre-reset queued samples");
++
++  init(UINT32_MAX-150,.8f);
++  for(int i=0;i<10;i++) assert(sample(.8f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  assert(!sample(.35f,true));
++  CHECK("timestamp rollover preserves qualification and jump detection");
++
++  arm();
++  assert(!sample(INFINITY,true)); assert(!sample(-1,true));
++  core.R[2][2]=.05f; assert(!sample(.8f,true));
++  core.R[2][2]=1; t.timestamp=testTick+25; t.stdDev=0;
++  assert(!kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick+25,true));
++  CHECK("invalid numeric input attitude and noise never reach scalar update");
++
++  /* Independent initializations are essential: Pm must point to its OWN P. */
++  kalmanCoreData_t reference;
++  init(0,.8f); kalmanCoreInit(&reference,&params,0);
++  reference.S[KC_STATE_Z]=.8f; memcpy(reference.P,core.P,sizeof core.P);
++  Axis3f gyro={.x=0,.y=0,.z=0};
++  for(int i=0;i<60;i++) {
++    testTick+=25;
++    t=(tofMeasurement_t){.timestamp=testTick,.distance=.8f+.002f*sinf(i),.stdDev=.01f};
++    kalmanCoreUpdateWithTof(&reference,&t);
++    assert(kalmanCoreUpdateWithTofGuarded(&core,&t,&guard,testTick,true));
++    flowMeasurement_t flow={.timestamp=testTick,.dpixelx=.01f,.dpixely=-.01f,
++                           .stdDevX=2,.stdDevY=2,.dt=.025f};
++    kalmanCoreUpdateWithFlow(&reference,&flow,&gyro);
++    kalmanCoreUpdateWithFlow(&core,&flow,&gyro);
++    assert(!memcmp(reference.S,core.S,sizeof core.S));
++    assert(!memcmp(reference.P,core.P,sizeof core.P));
++  }
++  CHECK("normal ToF plus unchanged Flow replay is bit-identical to original S/P");
++
++  arm();
++  kalmanCoreInit(&reference,&params,testTick);
++  reference.S[KC_STATE_Z]=core.S[KC_STATE_Z]; memcpy(reference.P,core.P,sizeof core.P);
++  t=(tofMeasurement_t){.timestamp=testTick+25,.distance=.35f,.stdDev=.01f};
++  kalmanCoreUpdateWithTof(&reference,&t);
++  assert(!sample(.35f,true));
++  assert(reference.S[KC_STATE_Z]<core.S[KC_STATE_Z]-.01f);
++  CHECK("original model is pulled down by obstacle while guarded model is not");
++
++  float varianceBefore=core.P[KC_STATE_Z][KC_STATE_Z];
++  Axis3f acc={.x=0,.y=0,.z=GRAVITY_MAGNITUDE};
++  for(int i=0;i<20;i++) {
++    testTick+=10;
++    kalmanCorePredict(&core,&params,&acc,&gyro,testTick,true);
++    kalmanCoreAddProcessNoise(&core,&params,testTick);
++    tofGuardTick(&guard,testTick,true);
++  }
++  assert(core.P[KC_STATE_Z][KC_STATE_Z]>varianceBefore);
++  CHECK("real prediction and uncertainty continue during rejected measurements");
++
++  arm(); testTick+=150;
++  assert(!sample(.35f,true));
++  assert(guard.mode==TOF_GUARD_HOLD);
++  CHECK("unexplained short measurement after a gap is held instead of blindly reaccepted");
++
++  arm();
++  assert(sample(.725f,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  arm(); assert(!sample(.71f,true));
++  CHECK("25ms initial threshold separates 7.5cm change from 9cm jump");
++
++  arm(); testTick+=25;
++  assert(sample(.69f,true));
++  arm(); testTick+=25; assert(!sample(.65f,true));
++  CHECK("50ms cadence uses actual elapsed time: 11cm accepted, 15cm held");
++
++  arm(); assert(!sample(.35f,true));
++  assert(!sample(.8f,true)); assert(!sample(.8f,true));
++  kalmanCoreInit(&reference,&params,testTick);
++  reference.S[KC_STATE_Z]=core.S[KC_STATE_Z]; memcpy(reference.P,core.P,sizeof core.P);
++  t=(tofMeasurement_t){.timestamp=testTick+25,.distance=.82f,.stdDev=.03f};
++  kalmanCoreUpdateWithTof(&reference,&t);
++  assert(sample(.82f,true));
++  assert(!memcmp(reference.S,core.S,sizeof core.S));
++  assert(!memcmp(reference.P,core.P,sizeof core.P));
++  CHECK("recovery uses the actual new measurement with 3x standard deviation, not a dummy");
++
++  /* Known limitation: gradual surfaces below the jump threshold are not detected. */
++  arm();
++  for(int i=1;i<8;i++) assert(sample(.8f-.01f*i,true));
++  assert(guard.mode==TOF_GUARD_NORMAL);
++  CHECK("documented limitation: slow surface transitions are not gate detection");
++  printf("PASS: %u native scenarios\n",tests);
++}
+diff --git a/tools/tof_guard/tests/validate_compatibility.py b/tools/tof_guard/tests/validate_compatibility.py
+new file mode 100644
+index 00000000..cbd1f024
+--- /dev/null
++++ b/tools/tof_guard/tests/validate_compatibility.py
+@@ -0,0 +1,34 @@
++#!/usr/bin/env python3
++"""Compare full linked baseline and candidate interfaces, plus protected sources."""
++from pathlib import Path
++import hashlib, json, sys, tarfile, subprocess
++root=Path(__file__).resolve().parents[3]
++sys.path.insert(0,str(root/'tools/verify'))
++from elf_sanity import ElfFile,check_structs
++old=root.parent/'artifacts/telemetry_original/cf2.elf'
++new=root/'build/cf2.elf'
++result={}
++for group in ('log','param'):
++    with old.open('rb') as a,new.open('rb') as b:
++        before=check_structs(ElfFile(a),group,False)
++        after=check_structs(ElfFile(b),group,False)
++    assert before==after, (group,'names/types/flags changed')
++    result[group]=len(after)
++assert (root/'build/.config').read_bytes()==(root.parent/'artifacts/telemetry_original/.config').read_bytes()
++with tarfile.open(root.parent/'provenance/telemetry-source.tar.gz') as archive:
++    for member in archive.getmembers():
++        if not member.isfile(): continue
++        if member.name.startswith('tools/dynamic_drone/host/') and '__pycache__' not in member.name:
++            assert (root/member.name).read_bytes()==archive.extractfile(member).read(), member.name
++    for path in ('src/modules/src/supervisor.c','src/deck/drivers/src/flowdeck_v1v2.c',
++                 'src/drivers/src/pmw3901.c','src/modules/src/dd_health.c'):
++        assert (root/path).read_bytes()==archive.extractfile(path).read(),path
++for path in ('src/modules/src/kalman_core/mm_flow.c','src/modules/src/kalman_core/kalman_core.c'):
++    assert (root/path).read_bytes()==subprocess.check_output(['git','show','d794c5ca081d:'+path],cwd=root),path
++for directory in ('src/modules/src/controller','src/modules/src/commander.c'):
++    diff=subprocess.check_output(['git','diff','d794c5ca081d','--',directory],cwd=root)
++    assert not diff,directory
++result.update(config_identical=True,host_identical=True,flow_math_identical=True,
++              kalman_core_identical=True,supervisor_and_health_identical=True)
++print(json.dumps(result,indent=2))
++print('PASS: full telemetry/parameter interface and protected source compatibility')

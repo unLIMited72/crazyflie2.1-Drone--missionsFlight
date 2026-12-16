@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>cf_mission3</name><version>0.1.0</version>
+  <description>Modular five rectangular ring mission and M1 handoff.</description>
+  <maintainer email="lim@example.com">lim</maintainer><license>MIT</license>
+  <buildtool_depend>ament_python</buildtool_depend>
+  <exec_depend>cf_mission1</exec_depend><exec_depend>cf_mission2</exec_depend><exec_depend>crazyflie_aruco_drop_test</exec_depend><exec_depend>rclpy</exec_depend>
+  <exec_depend>launch</exec_depend><exec_depend>launch_ros</exec_depend>
+  <exec_depend>std_msgs</exec_depend><exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend><exec_depend>python3-opencv</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

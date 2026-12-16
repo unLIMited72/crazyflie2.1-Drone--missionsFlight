@@ -1,0 +1,56 @@
+{
+  "camera_file": "../../../config/camera_raw.json",
+  "camera": {
+    "R_body_camera": null,
+    "t_body_camera": null,
+    "extrinsics_verified": false,
+    "metric_verified": false
+  },
+  "registration": {
+    "arena_start": [
+      2.5,
+      2.5,
+      0.04
+    ],
+    "yaw": 0.0,
+    "verified": false
+  },
+  "camera_latency_s": null,
+  "gate_contour_verified": false,
+  "speed": 0.2,
+  "acceleration": 0.2,
+  "yaw_rate": 0.6,
+  "vision_timeout": 0.35,
+  "search_timeout": 30.0,
+  "dwell_s": 0.7,
+  "max_odom_sigma": 0.5,
+  "gate_blind_timeout": 10.0,
+  "position_tolerance": 0.05,
+  "settle_speed": 0.08,
+  "map_innovation_limit": 0.8,
+  "body_radius": 0.12,
+  "margin": 0.1,
+  "min_battery_v": 3.4,
+  "max_ekf_variance": 0.5,
+  "velocity_noise_mps": 0.08,
+  "drift_mps": 0.015,
+  "initial_sigma_m": 0.1,
+  "gate_uncertainty_m": 0.15,
+  "min_marker_side_px": 10,
+  "max_reprojection_px": 2.0,
+  "trial": {
+    "hold_s": 5.0,
+    "ground_body_z": 0.04,
+    "takeoff_speed": 0.2,
+    "landing_speed": 0.12,
+    "landing_tof_max_m": 0.06,
+    "landing_height_tolerance_m": 0.04,
+    "landing_settle_s": 1.5,
+    "ready_s": 2.0,
+    "phase_timeout_s": 45.0,
+    "max_local_height_m": 1.6,
+    "landing_area_verified": false,
+    "hardware_flight_verified": false,
+    "marker_facing_verified": false
+  }
+}

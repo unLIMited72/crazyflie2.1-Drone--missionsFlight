@@ -1,0 +1,22 @@
+test_compatibility_unavailable (__main__.A4HostTests) ... ok
+test_default_unchanged_and_optional (__main__.A4HostTests) ... ok
+test_reset_invalidates_a4 (__main__.A4HostTests) ... ok
+test_values_and_freshness (__main__.A4HostTests) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK
+test_health (__main__.Tests) ... ok
+test_invalid (__main__.Tests) ... ok
+test_layout_and_compatibility (__main__.Tests) ... ok
+test_reset_and_session (__main__.Tests) ... ok
+test_rotations (__main__.Tests) ... ok
+test_snapshot_conversion_and_skew (__main__.Tests) ... ok
+test_supervisor (__main__.Tests) ... ok
+test_timestamp_counter_and_stale (__main__.Tests) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.000s
+
+OK

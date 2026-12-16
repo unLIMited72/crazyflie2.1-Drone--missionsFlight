@@ -1,0 +1,7 @@
+{
+  "convention": "p_body = R_BC @ p_camera + t_BC_m",
+  "R_BC": null,
+  "t_BC_m": null,
+  "status": "NOT_MEASURED",
+  "note": "CameraInfo R=I is rectification, not camera-to-body rotation."
+}

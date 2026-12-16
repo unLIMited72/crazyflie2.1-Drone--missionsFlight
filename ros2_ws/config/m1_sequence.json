@@ -1,0 +1,47 @@
+{
+  "defaults": {
+    "standoff_m": null,
+    "trigger_radius_m": 0.1
+  },
+  "markers": {},
+  "telemetry_delay_multiplier": 5.0,
+  "command_watchdog_s": 0.75,
+  "sequence_guidance": {
+    "min_observations": 3,
+    "observation_gap_s": 0.75,
+    "blind_travel_m": 0.12,
+    "consistency_m": 0.3,
+    "search_timeout_s": 60.0,
+    "search_yaw_amplitude_rad": 0.65,
+    "search_period_s": 6.0,
+    "alignment_step_m": 0.02,
+    "degraded_speed_mps": 0.12,
+    "completion_yaw_rad": 0.35,
+    "bearing_min_side_px": 5.0,
+    "bearing_speed_mps": 0.06,
+    "bearing_max_travel_m": 0.3,
+    "bearing_max_time_s": 5.0,
+    "bearing_yaw_tolerance_rad": 0.2,
+    "endpoint_tolerance_m": 0.05,
+    "moving_search_yaw_rad": 0.25,
+    "search_lateral_m": 0.4,
+    "search_forward_m": 0.2,
+    "search_backward_m": 0.25,
+    "search_vertical_m": 0.15,
+    "search_leg_timeout_s": 8.0
+  },
+  "link_recovery": {
+    "enabled": true,
+    "soft_age_s": 0.25,
+    "max_gap_s": 1.5,
+    "unknown_speed_mps": 0.3
+  },
+  "radio_log_period_ms": {
+    "C": 200,
+    "D": 200,
+    "H": 500
+  },
+  "min_battery_v": 3.1,
+  "firmware_profile": "baseline_v2",
+  "tof_health_grace_s": 0.3
+}

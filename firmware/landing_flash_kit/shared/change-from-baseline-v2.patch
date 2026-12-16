@@ -1,0 +1,1204 @@
+--- a/src/deck/drivers/src/zranger2.c
++++ b/src/deck/drivers/src/zranger2.c
+@@ -26,6 +26,7 @@
+ 
+ #define DEBUG_MODULE "ZR2"
+ 
++#include "landing_thrust.h"
+ #include "FreeRTOS.h"
+ #include "task.h"
+ 
+@@ -143,8 +144,10 @@
+ 
+     bool measurementValid;
+     if (!zRanger2GetMeasurementAndRestart(&dev, &range_last, &measurementValid)) {
++      landingTof(0, false, T2M(xTaskGetTickCount()));
+       continue; // Keep previous range log; health explicitly marks the failure.
+     }
++    landingTof(range_last * .001f, measurementValid, T2M(xTaskGetTickCount()));
+     rangeSet(rangeDown, range_last / 1000.0f);
+ 
+     // check if range is feasible and push into the estimator
+--- a/src/drivers/interface/motors.h
++++ b/src/drivers/interface/motors.h
+@@ -304,6 +304,10 @@
+ /**
+  * Stops all the motors.
+  */
++bool motorsIsRawOverrideActive(void);
++void motorsSetLandingInhibit(void);
++void motorsSetLandingActive(void);
++
+ void motorsStop();
+ /*
+  * Enable PWM output for all motors
+--- a/src/drivers/src/motors.c
++++ b/src/drivers/src/motors.c
+@@ -56,6 +56,11 @@
+ #include "param.h"
+ 
+ static uint8_t motorSetEnable = 0;
++static volatile bool landingInhibit, landingOwnsOutput;
++void motorsSetLandingActive(void) { landingOwnsOutput = true; }
++static bool forcedStop;
++bool motorsIsRawOverrideActive(void) { return motorSetEnable != 0; }
++void motorsSetLandingInhibit(void) { landingInhibit = true; }
+ static uint16_t motorPowerSet[] = {0, 0, 0, 0}; // user-requested PWM signals (overrides)
+ static uint16_t motor_ratios[] = {0, 0, 0, 0};  // actual PWM signals
+ static uint16_t timPolarity;
+@@ -377,9 +382,11 @@
+ 
+ void motorsStop()
+ {
++  taskENTER_CRITICAL();
++  forcedStop = true;
+   for (int i = 0; i < NBR_OF_MOTORS; i++)
+   {
+-    motorsSetRatio(MOTORS[i], powerDistributionStopRatio(i));
++    motorsSetRatio(MOTORS[i], 0);
+   }
+ 
+ #ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT
+@@ -388,6 +395,8 @@
+     motorsBurstDshot();
+   }
+ #endif
++  forcedStop = false;
++  taskEXIT_CRITICAL();
+ }
+ 
+ void motorsResetESCs(void)
+@@ -707,7 +716,8 @@
+     uint16_t ratio = ithrust;
+ 
+     // Override ratio in case of motorSetEnable
+-    if (motorSetEnable == 1)
++    if (forcedStop || landingInhibit || (landingOwnsOutput && motorSetEnable)) { ratio = 0; }
++    else if (motorSetEnable == 1)
+     {
+       ratio = motorPowerSet[id];
+     }
+--- /dev/null
++++ b/src/modules/interface/landing_core.h
+@@ -0,0 +1,44 @@
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++#ifndef LANDING_PROFILE
++#define LANDING_PROFILE 1
++#endif
++#if LANDING_PROFILE != 1 && LANDING_PROFILE != 2
++#error Invalid landing profile
++#endif
++/* All ratios below refer to pre-battery-compensation collective, never PWM. */
++enum { LT_IDLE, LT_LOG, LT_REDUCE, LT_DESCEND, LT_FLARE, LT_CONTACT, LT_DONE, LT_FAULT };
++enum { LT_OK, LT_PACKET, LT_PROFILE, LT_OLD, LT_BUSY, LT_CONFIG, LT_NOT_FLYING,
++       LT_CONTROLLER, LT_OVERRIDE, LT_SENSOR, LT_HEADROOM, LT_STOP, LT_TIMEOUT,
++       LT_SATURATION, LT_RESET, LT_QUEUE, LT_CONTACT_UNCONFIRMED };
++typedef struct {
++  float initial, mass, contact, brake;
++  uint16_t duration, timeout, flags;
++} ltConfig;
++typedef struct {
++  uint32_t now, rangeStamp, estimatorEpoch;
++  float roll, pitch, yaw, vz, accG, range, entry, maxCollective, maxForce;
++  bool motorsAllowed, armed, flying, stopped, valid, rangeValid, rawOverride, pid, kalman;
++} ltInput;
++typedef struct {
++  uint8_t phase, reason;
++  uint32_t sequence, start, end, lastStep, epoch, phaseStart, contactStart, impactTime;
++  bool used, limited, impact, contactPending;
++  float entry, target, applied, yaw, hover, ratio, height, velocity, trigger, rpScale, yawScale;
++  float rangeHeight, lastVz;
++  uint32_t lastRange, rangeGoodSince;
++  unsigned rangeCount;
++  bool rangeSeen, rangeGood;
++  ltConfig config;
++} ltState;
++bool ltActive(const ltState *s);
++bool ltLatched(const ltState *s);
++void ltObserve(ltState *s, const ltInput *i);
++uint8_t ltStart(ltState *s, const ltInput *i, const ltConfig *cfg, uint32_t seq);
++void ltStep(ltState *s, const ltInput *i);
++void ltFail(ltState *s, uint8_t reason, uint32_t now);
++float ltLogRatio(uint32_t elapsed);
++/* Returns zero-mean RP-priority allocation, each motor in [0,maxValue]. */
++void ltMix(float collective, float roll, float pitch, float yaw, float maxValue,
++           float out[4], float *rpScale, float *yawScale);
+--- /dev/null
++++ b/src/modules/interface/landing_thrust.h
+@@ -0,0 +1,15 @@
++#pragma once
++#include "stabilizer_types.h"
++#include "crtp.h"
++#include "power_distribution.h"
++void landingInit(void);
++bool landingIncoming(const CRTPPacket *p);
++void landingTof(float range,bool valid,uint32_t stamp);
++void landingEstimatorNote(uint32_t now,bool reset,bool valid);
++void landingNotifyStop(void);
++bool landingIsActive(void);
++bool landingIsLatched(void);
++void landingUpdate(setpoint_t *setpoint,const state_t *state,const sensorData_t *sensors,const control_t *previous,uint32_t now);
++void landingApply(control_t *control);
++void landingMix(const control_t *control,motors_thrust_uncapped_t *out);
++void landingOutputCheck(const motors_thrust_pwm_t *out,bool capped,uint32_t now);
+--- a/src/modules/src/Kbuild
++++ b/src/modules/src/Kbuild
+@@ -1,3 +1,5 @@
++obj-y += landing_core.o
++obj-y += landing_thrust.o
+ obj-y += app_channel.o
+ obj-$(CONFIG_APP_ENABLE) += app_handler.o
+ obj-y += bootloader.o
+--- a/src/modules/src/commander.c
++++ b/src/modules/src/commander.c
+@@ -23,6 +23,7 @@
+  *
+  *
+  */
++#include "landing_thrust.h"
+ #include <string.h>
+ 
+ #include "FreeRTOS.h"
+@@ -79,6 +80,7 @@
+   ASSERT(peekResult == pdTRUE);
+ 
+   if (priority >= currentPriority) {
++    if (setpoint->mode.z == modeDisable && setpoint->thrust == 0) landingNotifyStop();
+     setpoint->timestamp = xTaskGetTickCount();
+     // This is a potential race but without effect on functionality
+     xQueueOverwrite(setpointQueue, setpoint);
+--- a/src/modules/src/controller/attitude_pid_controller.c
++++ b/src/modules/src/controller/attitude_pid_controller.c
+@@ -23,6 +23,7 @@
+  *
+  * attitude_pid_controller.c: Attitude controller using PID correctors
+  */
++#include "landing_thrust.h"
+ #include <stdbool.h>
+ 
+ #include "stabilizer_types.h"
+@@ -138,19 +139,32 @@
+   return isInit;
+ }
+ 
++static float landingPidUpdate(PidObject *pid, float actual, bool yaw) {
++  if (!landingIsActive()) return pidUpdate(pid, actual, yaw);
++  float integral=pid->integ, contribution=pid->ki * pid->integ;
++  float output=pidUpdate(pid, actual, yaw);
++  output-=pid->outI-contribution;
++  pid->integ=integral;pid->outI=contribution;
++  if (pid->outputLimit > 0) {
++    if (output > pid->outputLimit) output = pid->outputLimit;
++    if (output < -pid->outputLimit) output = -pid->outputLimit;
++  }
++  return output;
++}
++
+ void attitudeControllerCorrectRatePID(
+        float rollRateActual, float pitchRateActual, float yawRateActual,
+        float rollRateDesired, float pitchRateDesired, float yawRateDesired)
+ {
+   pidSetDesired(&pidRollRate, rollRateDesired);
+-  rollOutput = saturateSignedInt16(pidUpdate(&pidRollRate, rollRateActual, false));
++  rollOutput = saturateSignedInt16(landingPidUpdate(&pidRollRate, rollRateActual, false));
+ 
+   pidSetDesired(&pidPitchRate, pitchRateDesired);
+-  pitchOutput = saturateSignedInt16(pidUpdate(&pidPitchRate, pitchRateActual, false));
++  pitchOutput = saturateSignedInt16(landingPidUpdate(&pidPitchRate, pitchRateActual, false));
+ 
+   pidSetDesired(&pidYawRate, yawRateDesired);
+ 
+-  yawOutput = saturateSignedInt16(pidUpdate(&pidYawRate, yawRateActual, false));
++  yawOutput = saturateSignedInt16(landingPidUpdate(&pidYawRate, yawRateActual, false));
+ }
+ 
+ void attitudeControllerCorrectAttitudePID(
+@@ -159,15 +173,15 @@
+        float* rollRateDesired, float* pitchRateDesired, float* yawRateDesired)
+ {
+   pidSetDesired(&pidRoll, eulerRollDesired);
+-  *rollRateDesired = pidUpdate(&pidRoll, eulerRollActual, false);
++  *rollRateDesired = landingPidUpdate(&pidRoll, eulerRollActual, false);
+ 
+   // Update PID for pitch axis
+   pidSetDesired(&pidPitch, eulerPitchDesired);
+-  *pitchRateDesired = pidUpdate(&pidPitch, eulerPitchActual, false);
++  *pitchRateDesired = landingPidUpdate(&pidPitch, eulerPitchActual, false);
+ 
+   // Update PID for yaw axis
+   pidSetDesired(&pidYaw, eulerYawDesired);
+-  *yawRateDesired = pidUpdate(&pidYaw, eulerYawActual, true);
++  *yawRateDesired = landingPidUpdate(&pidYaw, eulerYawActual, true);
+ }
+ 
+ void attitudeControllerResetRollAttitudePID(float rollActual)
+--- a/src/modules/src/controller/controller_pid.c
++++ b/src/modules/src/controller/controller_pid.c
+@@ -1,3 +1,4 @@
++#include "landing_thrust.h"
+ #include <string.h>
+ 
+ #include "stabilizer_types.h"
+@@ -112,7 +113,7 @@
+     attitudeDesired.yaw = capAngle(attitudeDesired.yaw);
+   }
+ 
+-  if (RATE_DO_EXECUTE(POSITION_RATE, stabilizerStep)) {
++  if (RATE_DO_EXECUTE(POSITION_RATE, stabilizerStep) && !landingIsActive()) {
+     positionController(&actuatorThrust, &attitudeDesired, setpoint, state);
+   }
+ 
+--- a/src/modules/src/estimator/estimator_kalman.c
++++ b/src/modules/src/estimator/estimator_kalman.c
+@@ -58,6 +58,7 @@
+  * 2021.03.15, Wolfgang Hoenig: Refactored queue handling
+  */
+ 
++#include "landing_thrust.h"
+ #include "kalman_core.h"
+ #include "kalman_core_params_defaults.h"
+ #include "kalman_supervisor.h"
+@@ -285,6 +286,7 @@
+      */
+     xSemaphoreTake(dataMutex, portMAX_DELAY);
+     kalmanCoreExternalizeState(&coreData, &taskEstimatorState, &accLatest);
++    landingEstimatorNote(nowMs, false, withinBounds);
+     xSemaphoreGive(dataMutex);
+ 
+     STATS_CNT_RATE_EVENT(&updateCounter);
+@@ -396,6 +398,7 @@
+   kalmanCoreInit(&coreData, &coreParams, nowMs);
+   tofGuardReset(&tofGuard, nowMs);
+   ddHealthEkfReset();
++  landingEstimatorNote(nowMs, true, false);
+ }
+ 
+ bool estimatorKalmanTest(void)
+--- /dev/null
++++ b/src/modules/src/landing_core.c
+@@ -0,0 +1,123 @@
++#include "landing_core.h"
++#include <math.h>
++#include <string.h>
++static float clamp(float x,float lo,float hi){return fminf(hi,fmaxf(lo,x));}
++static float projection(const ltInput *i){return cosf(i->roll*.01745329252f)*cosf(i->pitch*.01745329252f);}
++bool ltActive(const ltState *s){return s->phase>=LT_LOG&&s->phase<=LT_CONTACT;}
++bool ltLatched(const ltState *s){return s->phase==LT_DONE||s->phase==LT_FAULT;}
++void ltFail(ltState *s,uint8_t reason,uint32_t now){s->phase=LT_FAULT;s->reason=reason;s->target=s->applied=s->ratio=0;s->end=now;}
++float ltLogRatio(uint32_t elapsed){return elapsed>=500?0:.5f*(1-log1pf(9*(elapsed*.002f))/logf(10));}
++/* Independent range continuity, never differentiates a pad edge into velocity.
++ * No EKF measurement is inserted or modified by this module. */
++void ltObserve(ltState *s,const ltInput *i){
++  if(!i->rangeValid || i->now-i->rangeStamp>75 || !isfinite(i->range)||i->range<.01f||i->range>2){s->rangeGood=false;s->rangeCount=0;return;}
++  if(s->rangeSeen && (int32_t)(i->rangeStamp-s->lastRange)<=0)return;
++  float h=i->range*projection(i);
++  bool coherent=false;
++  if(s->rangeSeen){
++    uint32_t dt=i->rangeStamp-s->lastRange;
++    if(dt>=10&&dt<=60){
++      float velocity=(h-s->rangeHeight)/(dt*.001f);
++      coherent=isfinite(velocity)&&fabsf(velocity-i->vz)<.35f&&fabsf(h-s->rangeHeight-i->vz*dt*.001f)<.025f;
++    }
++  }
++  if(coherent){if(s->rangeCount<100)s->rangeCount++;}
++  else {s->rangeCount=1;s->rangeGoodSince=i->now;}
++  s->rangeHeight=h;s->lastRange=i->rangeStamp;s->rangeSeen=true;
++  s->rangeGood=s->rangeCount>=5&&i->now-s->rangeGoodSince>=100;
++}
++static uint8_t health(const ltInput *i){
++  if(i->stopped||!i->motorsAllowed||!i->armed)return LT_STOP;
++  if(!i->pid||!i->kalman)return LT_CONTROLLER;
++  if(i->rawOverride)return LT_OVERRIDE;
++  if(!isfinite(i->maxCollective)||i->maxCollective<1000)return LT_HEADROOM;
++  if(!i->valid||!isfinite(i->roll)||!isfinite(i->pitch)||!isfinite(i->yaw)||!isfinite(i->vz)||!isfinite(i->accG)||
++     fabsf(i->roll)>10||fabsf(i->pitch)>10||fabsf(i->vz)>2.5f)return LT_SENSOR;
++  return LT_OK;
++}
++static float brakeDistance(const ltState *s,const ltInput *i){
++  const float down=fmaxf(0,-i->vz),delay=.10f,margin=.04f;
++  const float acceleration=.6f*9.80665f*(s->config.brake*projection(i)-1);
++  if(acceleration<=0)return INFINITY;
++  return down*down/(2*acceleration)+down*delay+.25f*9.80665f*delay*delay+margin;
++}
++uint8_t ltStart(ltState *s,const ltInput *i,const ltConfig *cfg,uint32_t seq){
++  if(s->used)return LT_BUSY;
++  if(!seq||!isfinite(cfg->initial)||cfg->initial!=.5f||cfg->duration!=500||cfg->timeout<500||cfg->timeout>4000)return LT_CONFIG;
++  uint8_t reason=health(i);if(reason)return reason;
++  if(!i->flying||!isfinite(i->entry)||i->entry<1000||i->entry>65535)return LT_NOT_FLYING;
++  if(!isfinite(i->maxCollective)||i->maxCollective<1000)return LT_HEADROOM;
++  if(LANDING_PROFILE==2){
++    if(cfg->flags!=1||!isfinite(cfg->mass)||cfg->mass<.02f||cfg->mass>.05f||
++       !isfinite(cfg->contact)||cfg->contact<.005f||cfg->contact>.06f||
++       !isfinite(cfg->brake)||cfg->brake<1.3f||cfg->brake>1.5f)return LT_CONFIG;
++    if(!s->rangeGood||i->now-s->lastRange>75||i->vz>.15f)return LT_SENSOR;
++    if(!isfinite(i->maxForce)||i->maxForce<=0)return LT_HEADROOM;
++    float hover=cfg->mass*9.80665f/i->maxForce*65535;
++    if(hover*cfg->brake>i->maxCollective*.95f||fabsf(i->entry-hover)>hover*.3f)return LT_HEADROOM;
++    float height=s->rangeHeight-cfg->contact;
++    if(height<.06f||height>.6f)return LT_SENSOR;
++    float down=fmaxf(0,-i->vz),a=.6f*9.80665f*(cfg->brake*projection(i)-1);
++    if(a<=0||height<down*down/(2*a)+down*.1f+.02f)return LT_HEADROOM;
++  }
++  s->config=*cfg;s->sequence=seq;s->used=true;s->start=s->lastStep=s->phaseStart=i->now;s->epoch=i->estimatorEpoch;
++  s->entry=i->entry;s->yaw=i->yaw;s->reason=LT_OK;s->rpScale=s->yawScale=1;
++  if(LANDING_PROFILE==1){s->phase=LT_LOG;s->target=.5f*s->entry;s->ratio=.5f;}
++  else {
++    s->hover=cfg->mass*9.80665f/i->maxForce*65535;
++    s->height=s->rangeHeight-cfg->contact;s->velocity=i->vz;s->trigger=brakeDistance(s,i);
++    s->phase=s->height<=s->trigger?LT_FLARE:LT_REDUCE;
++    s->ratio=s->phase==LT_FLARE?cfg->brake:.5f;s->target=s->hover*s->ratio;
++  }
++  return LT_OK;
++}
++void ltStep(ltState *s,const ltInput *i){
++  if(!ltActive(s))return;
++  uint8_t reason=health(i);if(reason){ltFail(s,reason,i->now);return;}
++  if(i->estimatorEpoch!=s->epoch){ltFail(s,LT_RESET,i->now);return;}
++  uint32_t dtMs=i->now-s->lastStep;
++  if(dtMs>20){ltFail(s,LT_TIMEOUT,i->now);return;}s->lastStep=i->now;
++  uint32_t elapsed=i->now-s->start;
++  if(s->phase==LT_LOG){
++    s->ratio=ltLogRatio(elapsed);s->target=s->entry*s->ratio;
++    if(elapsed>=500){s->phase=LT_DONE;s->target=s->applied=0;s->end=i->now;}
++    return;
++  }
++  if(elapsed>=s->config.timeout){ltFail(s,LT_TIMEOUT,i->now);return;}
++  if(!s->rangeGood||i->now-s->lastRange>75){ltFail(s,LT_SENSOR,i->now);return;}
++  if(s->hover*s->config.brake>i->maxCollective*.95f){ltFail(s,LT_HEADROOM,i->now);return;}
++  /* Propagate a VALID last range for at most75ms; never restore invalid readings. */
++  s->height=s->rangeHeight-s->config.contact+i->vz*(i->now-s->lastRange)*.001f;
++  s->velocity=i->vz;s->trigger=brakeDistance(s,i);
++  if(s->height<-.02f){ltFail(s,LT_SENSOR,i->now);return;}
++  if(s->phase==LT_REDUCE && (elapsed>=80||i->vz<=-.35f))s->phase=LT_DESCEND;
++  if((s->phase==LT_REDUCE||s->phase==LT_DESCEND)&&s->height<=s->trigger){s->phase=LT_FLARE;s->phaseStart=i->now;}
++  if(s->phase==LT_FLARE && i->vz>=-.12f){s->phase=LT_CONTACT;s->phaseStart=i->now;}
++  if(s->phase==LT_FLARE && i->now-s->phaseStart>400){ltFail(s,LT_TIMEOUT,i->now);return;}
++  if(s->phase==LT_CONTACT && i->vz<-.3f){ltFail(s,LT_CONTACT_UNCONFIRMED,i->now);return;}
++  if(s->height<=.02f && i->accG>=1.25f && i->accG<4){s->impact=true;s->impactTime=i->now;}
++  if(s->phase==LT_CONTACT && s->height<=.01f && fabsf(i->vz)<=.12f && s->impact && i->now-s->impactTime<=150){
++    if(!s->contactPending){s->contactPending=true;s->contactStart=i->now;}
++    if(i->now-s->contactStart>=50){s->phase=LT_DONE;s->target=s->applied=s->ratio=0;s->end=i->now;return;}
++  }else s->contactPending=false;
++  if(s->phase==LT_CONTACT && i->now-s->phaseStart>1500){ltFail(s,LT_CONTACT_UNCONFIRMED,i->now);return;}
++  float c=projection(i),desired;
++  if(s->phase==LT_REDUCE)desired=.5f;
++  else if(s->phase==LT_DESCEND)desired=clamp((1+3*(-.35f-i->vz)/9.80665f)/c,.65f,1.15f);
++  else if(s->phase==LT_FLARE)desired=s->config.brake;
++  else desired=clamp((1+2*(-.08f-i->vz)/9.80665f)/c,.85f,1.05f);
++  /* Initial50% is immediate. Later increases limited to20 hover-ratios/s. */
++  s->ratio=fminf(desired,s->ratio+.02f*dtMs);s->target=s->hover*s->ratio;
++}
++void ltMix(float u,float roll,float pitch,float yaw,float maxValue,float out[4],float *rs,float *ys){
++  u=clamp(u,0,maxValue);float r=roll*.5f,p=pitch*.5f;
++  float rp[4]={-r+p,-r-p,r-p,r+p},y[4]={yaw,-yaw,yaw,-yaw};
++  float limit=fminf(u,maxValue-u),peak=0;for(int k=0;k<4;k++)peak=fmaxf(peak,fabsf(rp[k]));
++  *rs=peak>limit?limit/peak:1;*ys=1;
++  for(int k=0;k<4;k++){
++    float b=u+rp[k]*(*rs);
++    if(y[k]>0)*ys=fminf(*ys,(maxValue-b)/y[k]);
++    else if(y[k]<0)*ys=fminf(*ys,b/-y[k]);
++  }
++  *ys=clamp(*ys,0,1);for(int k=0;k<4;k++)out[k]=clamp(u+rp[k]*(*rs)+y[k]*(*ys),0,maxValue);
++}
+--- /dev/null
++++ b/src/modules/src/landing_thrust.c
+@@ -0,0 +1,174 @@
++/* Stabilizer owns the landing state; radio and sensor tasks only enqueue/copy.
++ * This module does not publish commander setpoints or refresh its watchdog. */
++#include "landing_thrust.h"
++#include "landing_core.h"
++#include "FreeRTOS.h"
++#include "task.h"
++#include "queue.h"
++#include "controller.h"
++#include "estimator.h"
++#include "supervisor.h"
++#include "motors.h"
++#include "pm.h"
++#include "platform_defaults.h"
++#include "log.h"
++#include <math.h>
++#include <string.h>
++#define MAGIC 0xD4
++static ltState s;
++static volatile bool inhibit,stopPending;
++static struct {float value;bool valid;uint32_t stamp;} range;
++static volatile uint32_t ekfEpoch,ekfStamp;
++static volatile bool ekfValid;
++typedef struct {uint8_t size,data[30];uint32_t received;} Request;
++static StaticQueue_t queueBuffer;
++static uint8_t storage[4*sizeof(Request)];
++static QueueHandle_t queue;
++static volatile uint32_t dropped;
++static uint32_t seenDropped,challenge,challengeMs,lastReport;
++static uint8_t accepted[28];
++static bool acceptedSeen;
++static float maxCollective;
++static uint16_t flags;
++static uint8_t requestReason;
++static uint32_t requestTime;
++static uint16_t tofAge;
++static uint8_t rangeValidLog;
++static uint16_t read16(const uint8_t*p){return p[0]|((uint16_t)p[1]<<8);}
++static uint32_t read32(const uint8_t*p){return read16(p)|((uint32_t)read16(p+2)<<16);}
++static float f32(const uint8_t*p){uint32_t bits=read32(p);float f;memcpy(&f,&bits,4);return f;}
++static void w16(uint8_t*p,uint16_t v){p[0]=v;p[1]=v>>8;}
++static void w32(uint8_t*p,uint32_t v){w16(p,v);w16(p+2,v>>16);}
++void landingInit(void){queue=xQueueCreateStatic(4,sizeof(Request),storage,&queueBuffer);}
++void landingNotifyStop(void){taskENTER_CRITICAL();stopPending=true;taskEXIT_CRITICAL();}
++bool landingIsActive(void){return ltActive(&s);}
++bool landingIsLatched(void){return inhibit;}
++void landingTof(float value,bool valid,uint32_t stamp){
++  taskENTER_CRITICAL();range.value=value;range.valid=valid;range.stamp=stamp;taskEXIT_CRITICAL();
++}
++void landingEstimatorNote(uint32_t now,bool reset,bool valid){
++  taskENTER_CRITICAL();if(reset)ekfEpoch++;ekfStamp=now;ekfValid=valid;taskEXIT_CRITICAL();
++}
++bool landingIncoming(const CRTPPacket *p){
++  if(!p->size||p->data[0]!=MAGIC)return false;
++  if(!queue)return true;
++  Request r={.size=p->size,.received=T2M(xTaskGetTickCount())};
++  if(p->size>30){dropped++;return true;}memcpy(r.data,p->data,p->size);
++  if(xQueueSend(queue,&r,0)!=pdTRUE)dropped++;
++  return true;
++}
++static void report(uint32_t now,uint32_t seq,uint8_t reason){
++  CRTPPacket p={.port=CRTP_PORT_PLATFORM,.channel=2,.size=30};
++  p.data[0]=MAGIC;p.data[1]=1;p.data[2]=128;p.data[3]=LANDING_PROFILE;
++  w32(p.data+4,seq);w32(p.data+8,now);p.data[12]=s.phase;p.data[13]=reason;
++  w16(p.data+14,flags);memcpy(p.data+16,&s.entry,4);memcpy(p.data+20,&s.target,4);memcpy(p.data+24,&s.applied,4);
++  w16(p.data+28,s.used?(uint16_t)fminf(65535,now-s.start):0);
++  crtpSendPacket(&p); /* nonblocking; no radio mutex or ACK wait in stabilizer */
++}
++static uint8_t receive(const Request *r,const ltInput *i){
++  const uint8_t *p=r->data;
++  if(r->size<12||p[1]!=1||i->now-r->received>100)return LT_PACKET;
++  uint32_t seq=read32(p+4),stamp=read32(p+8);
++  if(!seq)return LT_PACKET;
++  if(p[2]==1){
++    if(r->size!=12||p[3])return LT_PACKET;
++    if(!s.used){challenge=seq;challengeMs=i->now;}
++    return LT_OK;
++  }
++  if(p[2]!=2||r->size!=28)return LT_PACKET;
++  if(acceptedSeen&&seq==s.sequence)return memcmp(accepted,p,28)?LT_PACKET:LT_OK;
++  if(s.used)return LT_BUSY;
++  if(p[3]!=LANDING_PROFILE)return LT_PROFILE;
++  int32_t age=(int32_t)(i->now-stamp);
++  if(seq!=challenge||i->now-challengeMs>500||age<0||age>100)return LT_OLD;
++  /* Consume challenge even when the request is rejected: retries cannot start later. */
++  challenge=0;
++  ltConfig config={.initial=f32(p+12),.duration=read16(p+16),.mass=read16(p+18)*.001f,
++    .contact=read16(p+20)*.001f,.brake=read16(p+22)*.001f,.timeout=read16(p+24),.flags=read16(p+26)};
++  if(LANDING_PROFILE==1 && (read16(p+18)||read16(p+20)||read16(p+22)||read16(p+26)))return LT_CONFIG;
++  uint8_t reason=ltStart(&s,i,&config,seq);
++  if(!reason){memcpy(accepted,p,28);acceptedSeen=true;motorsSetLandingActive();}
++  return reason;
++}
++void landingUpdate(setpoint_t *sp,const state_t *state,const sensorData_t *sensors,const control_t *previous,uint32_t now){
++  ltInput i={.now=now,.roll=state->attitude.roll,.pitch=state->attitude.pitch,.yaw=state->attitude.yaw,
++    .vz=state->velocity.z,.entry=previous->thrust,
++    .accG=sqrtf(sensors->acc.x*sensors->acc.x+sensors->acc.y*sensors->acc.y+sensors->acc.z*sensors->acc.z),
++    .motorsAllowed=supervisorAreMotorsAllowedToRun(),.armed=supervisorIsArmed(),.flying=supervisorIsFlying(),
++    .rawOverride=motorsIsRawOverrideActive(),.pid=controllerGetType()==ControllerTypePID&&previous->controlMode==controlModeLegacy,
++    .kalman=stateEstimatorGetType()==StateEstimatorTypeKalman,.maxForce=powerDistributionGetMaxThrust()};
++  taskENTER_CRITICAL();
++  i.range=range.value;i.rangeValid=range.valid;i.rangeStamp=range.stamp;i.estimatorEpoch=ekfEpoch;
++  i.valid=ekfValid&&now-ekfStamp<=20;i.stopped=stopPending;stopPending=false;
++  taskEXIT_CRITICAL();
++  i.stopped|=sp->mode.z==modeDisable&&sp->thrust==0;
++  /* Forward polynomial bounds per-motor force at95% battery voltage, plus command ceiling.
++   * Same hardware model as the existing battery compensation, no PWM-percent shortcut. */
++  float voltage=pmGetBatteryVoltage();maxCollective=0;
++#if defined(CONFIG_ENABLE_THRUST_BAT_COMPENSATED) && defined(VMOTOR2THRUST3)
++  if(isfinite(voltage)&&voltage>=3.3f&&voltage<=4.4f){
++    float v=.95f*voltage;
++    float force=VMOTOR2THRUST0+v*(VMOTOR2THRUST1+v*(VMOTOR2THRUST2+v*VMOTOR2THRUST3));
++    maxCollective=fminf(65535,fmaxf(0,force/THRUST_MAX*65535));
++  }
++#endif
++  i.maxCollective=maxCollective;
++  ltObserve(&s,&i);
++  Request r;uint32_t replySeq=0;uint8_t replyReason=LT_OK;
++  if(dropped!=seenDropped){seenDropped=dropped;for(int n=0;n<4&&xQueueReceive(queue,&r,0)==pdTRUE;n++){}if(ltActive(&s))ltFail(&s,LT_QUEUE,now);}
++  if(queue&&xQueueReceive(queue,&r,0)==pdTRUE){
++    requestTime=now;requestReason=receive(&r,&i);
++    if(r.size>=12){replySeq=read32(r.data+4);replyReason=requestReason;}
++  }
++  ltStep(&s,&i);
++  if(ltLatched(&s)){
++    inhibit=true;motorsSetLandingInhibit();supervisorRequestArming(false);
++    *sp=(setpoint_t){0};
++  }else if(ltActive(&s)){
++    uint32_t timestamp=sp->timestamp;*sp=(setpoint_t){0};sp->timestamp=timestamp;
++    sp->mode.roll=sp->mode.pitch=sp->mode.yaw=modeAbs;
++    sp->attitude.yaw=s.yaw;sp->thrust=s.target;
++  }
++  flags=(ltActive(&s)?1:0)|(inhibit?2:0)|(supervisorIsArmed()?4:0)|(i.motorsAllowed?8:0)|
++        (s.rangeGood?16:0)|(s.limited?32:0)|(s.impact?64:0)|(i.rawOverride?128:0);
++  tofAge=(uint16_t)fminf(65535,now-i.rangeStamp);rangeValidLog=i.rangeValid;
++  if(replySeq)report(now,replySeq,replyReason);
++  else if(s.used&&now-lastReport>=50){report(now,s.sequence,s.reason);lastReport=now;}
++}
++void landingApply(control_t *control){
++  if(inhibit){control->thrust=0;control->roll=control->pitch=control->yaw=0;}
++  else if(ltActive(&s))control->thrust=s.target;
++}
++void landingMix(const control_t *control,motors_thrust_uncapped_t *out){
++  float values[4];ltMix(s.target,control->roll,control->pitch,control->yaw,maxCollective,values,&s.rpScale,&s.yawScale);
++  s.applied=0;for(int k=0;k<4;k++){out->list[k]=(int32_t)values[k];s.applied+=out->list[k]*.25f;}
++  s.limited=s.rpScale<.999f||s.yawScale<.999f;
++}
++void landingOutputCheck(const motors_thrust_pwm_t *out,bool capped,uint32_t now){
++  if(ltActive(&s)){
++    bool invalid=capped;for(int k=0;k<4;k++)invalid|=out->list[k]>=65535;
++    if(invalid){ltFail(&s,LT_SATURATION,now);inhibit=true;motorsSetLandingInhibit();supervisorRequestArming(false);}
++  }
++}
++LOG_GROUP_START(land)
++LOG_ADD(LOG_UINT8, phase, &s.phase)
++LOG_ADD(LOG_UINT8, reason, &s.reason)
++LOG_ADD(LOG_UINT8, reqReason, &requestReason)
++LOG_ADD(LOG_UINT32, seq, &s.sequence)
++LOG_ADD(LOG_UINT32, reqMs, &requestTime)
++LOG_ADD(LOG_UINT32, startMs, &s.start)
++LOG_ADD(LOG_UINT32, endMs, &s.end)
++LOG_ADD(LOG_FLOAT, entry, &s.entry)
++LOG_ADD(LOG_FLOAT, target, &s.target)
++LOG_ADD(LOG_FLOAT, applied, &s.applied)
++LOG_ADD(LOG_FLOAT, ratio, &s.ratio)
++LOG_ADD(LOG_FLOAT, height, &s.height)
++LOG_ADD(LOG_FLOAT, vz, &s.velocity)
++LOG_ADD(LOG_FLOAT, brakeDist, &s.trigger)
++LOG_ADD(LOG_FLOAT, rpScale, &s.rpScale)
++LOG_ADD(LOG_FLOAT, yawScale, &s.yawScale)
++LOG_ADD(LOG_FLOAT, yawTarget, &s.yaw)
++LOG_ADD(LOG_UINT16, flags, &flags)
++LOG_ADD(LOG_UINT16, tofAge, &tofAge)
++LOG_ADD(LOG_UINT8, tofValid, &rangeValidLog)
++LOG_GROUP_STOP(land)
+--- a/src/modules/src/platformservice.c
++++ b/src/modules/src/platformservice.c
+@@ -24,6 +24,7 @@
+  * platformservice.c - Implements platform services for CRTP
+  */
+ 
++#include "landing_thrust.h"
+ #include <stdbool.h>
+ #include <stdint.h>
+ #include <string.h>
+@@ -80,6 +81,7 @@
+     return;
+ 
+   appchannelInit();
++  landingInit();
+ 
+   //Start the task
+   STATIC_MEM_TASK_CREATE(platformSrvTask, platformSrvTask, PLATFORM_SRV_TASK_NAME, NULL, PLATFORM_SRV_TASK_PRI);
+@@ -111,7 +113,7 @@
+         versionCommandProcess(&p);
+         break;
+       case appChannel:
+-        appchannelIncomingPacket(&p);
++        if (!landingIncoming(&p)) appchannelIncomingPacket(&p);
+         break;
+       default:
+         break;
+--- a/src/modules/src/stabilizer.c
++++ b/src/modules/src/stabilizer.c
+@@ -25,6 +25,7 @@
+  */
+ #define DEBUG_MODULE "STAB"
+ 
++#include "landing_thrust.h"
+ #include <math.h>
+ 
+ #include "FreeRTOS.h"
+@@ -253,11 +254,14 @@
+ }
+ 
+ static void controlMotors(const control_t* control) {
+-  powerDistribution(control, &motorThrustUncapped);
++  if (landingIsActive()) landingMix(control, &motorThrustUncapped);
++  else powerDistribution(control, &motorThrustUncapped);
+   batteryCompensation(&motorThrustUncapped, &motorThrustBatCompUncapped);
+   const bool isCapped = powerDistributionCap(&motorThrustBatCompUncapped, &motorPwm);
+   logCapWarning(isCapped);
+-  setMotorRatios(&motorPwm);
++  landingOutputCheck(&motorPwm, isCapped, T2M(xTaskGetTickCount()));
++  if (landingIsLatched()) motorsStop();
++  else setMotorRatios(&motorPwm);
+ }
+ 
+ void rateSupervisorTask(void *pvParameters) {
+@@ -353,11 +357,13 @@
+       // Let the supervisor modify the setpoint to handle exceptional conditions
+       supervisorOverrideSetpoint(&setpoint);
+ 
++      landingUpdate(&setpoint, &state, &sensorData, &control, T2M(xTaskGetTickCount()));
+       controller(&control, &setpoint, &sensorData, &state, stabilizerStep);
++      landingApply(&control);
+ 
+       // Critical for safety, be careful if you modify this code!
+       // The supervisor will already set thrust to 0 in the setpoint if needed, but to be extra sure prevent motors from running.
+-      if (supervisorAreMotorsAllowedToRun()) {
++      if (supervisorAreMotorsAllowedToRun() && !landingIsLatched()) {
+         controlMotors(&control);
+ #ifdef CONFIG_MOTORS_ESC_PROTOCOL_DSHOT
+         motorsBurstDshot();
+--- a/src/modules/src/supervisor.c
++++ b/src/modules/src/supervisor.c
+@@ -24,6 +24,7 @@
+ * supervisor.c - Keep track of system state
+ */
+ 
++#include "landing_thrust.h"
+ #include <math.h>
+ #include <stdbool.h>
+ #include <stdlib.h>
+@@ -260,6 +261,8 @@
+ #endif
+ 
+ bool supervisorRequestArming(const bool doArm) {
++  if (doArm && landingIsLatched()) return false;
++  if (!doArm) landingNotifyStop();
+   if (doArm == supervisorMem.isArmingActivated) {
+     return true;
+   }
+--- /dev/null
++++ b/tools/landing/host/landing_client.py
+@@ -0,0 +1,106 @@
++"""Shared cflib connection. Use worker thread; keep existing watchdog commands alive.
++A START failure or wait_done failure sends existing STOP/disarm, never a raw override.
++"""
++from dataclasses import dataclass
++import math,secrets,struct,threading,time
++MAGIC=0xD4
++HEADER=struct.Struct('<BBBBII')
++START=struct.Struct('<BBBBIIfHHHHHH')
++STATUS=struct.Struct('<BBBBIIBBHfffH')
++class LandingError(RuntimeError):pass
++@dataclass(frozen=True)
++class Status:
++    profile:int
++    sequence:int
++    firmware_ms:int
++    phase:int
++    reason:int
++    flags:int
++    entry:float
++    target:float
++    applied:float
++    elapsed_ms:int
++
++def decode(data):
++    data=bytes(data)
++    if len(data)!=30:raise ValueError('status length')
++    magic,version,kind,*values=STATUS.unpack(data)
++    if (magic,version,kind)!=(MAGIC,1,128):raise ValueError('not landing status')
++    return Status(*values)
++
++def encode_start(profile,sequence,stamp,*,mass_g=None,contact_mm=15,brake_ratio=1.3,calibrated=False,timeout_ms=3000):
++    if profile not in (1,2):raise ValueError('profile must be 1(A) or 2(B)')
++    if profile==1:mass=contact=brake=flags=0;timeout_ms=500
++    else:
++        if mass_g is None or not math.isfinite(mass_g) or int(mass_g)!=mass_g or not 20<=mass_g<=50:
++            raise ValueError('B requires measured mass_g: whole grams, 20..50')
++        if not math.isfinite(contact_mm) or int(contact_mm)!=contact_mm or not 5<=contact_mm<=60:raise ValueError('integer contact_mm 5..60')
++        if not math.isfinite(brake_ratio) or not 1.3<=brake_ratio<=1.5:raise ValueError('brake_ratio 1.3..1.5')
++        if calibrated is not True:raise ValueError('confirm mass, contact geometry, matching motor/propeller thrust model before B')
++        if int(timeout_ms)!=timeout_ms or not 500<=timeout_ms<=4000:raise ValueError('timeout_ms 500..4000')
++        mass,contact,brake,flags=int(mass_g),int(contact_mm),round(brake_ratio*1000),1
++    return START.pack(MAGIC,1,2,profile,sequence,stamp,.5,500,mass,contact,brake,int(timeout_ms),flags)
++
++class LandingClient:
++    def __init__(self,cf):
++        self.cf=cf;self._cv=threading.Condition();self._lock=threading.Lock()
++        self._pending=False;self._reply=None;self.status=None;self.received_at=0
++        self._attempted=False;self._sequence=secrets.randbelow(0xffffffff)+1
++        cf.appchannel.packet_received.add_callback(self._receive)
++    def _receive(self,data):
++        try:s=decode(data)
++        except (ValueError,TypeError):return
++        if s.sequence!=self._sequence:return
++        with self._cv:
++            if self.status is None or ((s.firmware_ms-self.status.firmware_ms)&0xffffffff)<0x80000000:
++                self.status=s;self.received_at=time.monotonic()
++            if self._pending:self._reply=s
++            self._cv.notify_all()
++    def _request(self,packet):
++        with self._cv:self._pending=True;self._reply=None
++        try:
++            for _ in range(3):
++                self.cf.appchannel.send_packet(packet)
++                with self._cv:
++                    if self._cv.wait_for(lambda:self._reply is not None,.07):return self._reply
++            raise LandingError('landing response timeout')
++        finally:
++            with self._cv:self._pending=False
++    def capability(self):
++        with self._lock:return self._request(HEADER.pack(MAGIC,1,1,0,self._sequence,0))
++    def safe_stop(self):
++        """Existing interfaces. This may immediately cut thrust in flight."""
++        try:self.cf.commander.send_stop_setpoint()
++        finally:self.cf.platform.send_arming_request(False)
++    def start(self,profile,**config):
++        encode_start(profile,self._sequence,0,**config)
++        with self._lock:
++            if self._attempted:raise LandingError('one START attempt per client; no new sequence retry')
++            before=time.monotonic();cap=self._request(HEADER.pack(MAGIC,1,1,0,self._sequence,0))
++            if time.monotonic()-before>.04:raise LandingError('query RTT too high')
++            if cap.reason or cap.profile!=profile or cap.phase!=0:raise LandingError('unsupported profile or landing latch active')
++            if profile==2 and not (cap.flags&16):raise LandingError('B range continuity not ready; no START sent')
++            packet=encode_start(profile,self._sequence,cap.firmware_ms,**config);self._attempted=True
++            try:
++                result=self._request(packet)
++                if result.reason or result.phase not in (1,2,3,4,5,6):raise LandingError(f'START rejected/fault: phase={result.phase}, reason={result.reason}')
++                return result
++            except Exception:
++                self.safe_stop();raise
++    def latest_status(self,max_age=.25):
++        with self._cv:return self.status if time.monotonic()-self.received_at<=max_age else None
++    def wait_done(self,timeout=4.3):
++        if not self._attempted:raise LandingError('no START attempted')
++        deadline=time.monotonic()+timeout
++        try:
++            while time.monotonic()<deadline:
++                with self._cv:
++                    s=self.latest_status()
++                    if s is None:raise LandingError('landing status lost')
++                    if s.phase==7:raise LandingError(f'landing FAULT reason={s.reason}')
++                    if s.phase==6:return s
++                    self._cv.wait(.05)
++            raise LandingError('completion timeout')
++        except Exception:
++            self.safe_stop();raise
++    def close(self):self.cf.appchannel.packet_received.remove_callback(self._receive)
+--- /dev/null
++++ b/tools/landing/tests/bridge_harness.c
+@@ -0,0 +1,58 @@
++#include "common.h"
++#include <assert.h>
++#include <string.h>
++#include <stdio.h>
++#include "../../../src/modules/src/landing_thrust.c"
++static uint32_t tick;static bool motorLock,raw,allowed=true,armed=true;static CRTPPacket lastReply;static unsigned replies;
++uint32_t xTaskGetTickCount(void){return tick;}
++int controllerGetType(void){return ControllerTypePID;}
++int stateEstimatorGetType(void){return StateEstimatorTypeKalman;}
++bool supervisorAreMotorsAllowedToRun(void){return allowed;}
++bool supervisorIsArmed(void){return armed;}
++bool supervisorIsFlying(void){return true;}
++bool supervisorRequestArming(bool arm){armed=arm;return true;}
++bool motorsIsRawOverrideActive(void){return raw;}
++void motorsSetLandingInhibit(void){motorLock=true;}
++void motorsSetLandingActive(void){}
++float pmGetBatteryVoltage(void){return 4.2f;}
++float powerDistributionGetMaxThrust(void){return .48f;}
++QueueHandle_t xQueueCreateStatic(unsigned n,unsigned size,uint8_t *buffer,StaticQueue_t*q){*q=(StaticQueue_t){.size=size,.capacity=n,.storage=buffer};return q;}
++int xQueueSend(QueueHandle_t q,const void*p,unsigned wait){assert(!wait);if(q->count==q->capacity)return 0;memcpy(q->storage+((q->head+q->count)%q->capacity)*q->size,p,q->size);q->count++;return 1;}
++int xQueueReceive(QueueHandle_t q,void*p,unsigned wait){assert(!wait);if(!q->count)return 0;memcpy(p,q->storage+q->head*q->size,q->size);q->head=(q->head+1)%q->capacity;q->count--;return 1;}
++int crtpSendPacket(CRTPPacket*p){lastReply=*p;replies++;return 0;}
++static void pump(void){
++ state_t state={0};sensorData_t sensors={.acc={0,0,1}};control_t prev={.thrust=46862,.controlMode=controlModeLegacy};
++ setpoint_t sp={.timestamp=900,.mode.z=modeAbs};landingEstimatorNote(tick,false,true);
++ landingUpdate(&sp,&state,&sensors,&prev,tick);
++ if(ltActive(&s)){assert(sp.timestamp==900&&sp.mode.z==modeDisable&&sp.attitude.roll==0&&sp.attitude.pitch==0);}
++}
++void shim_init(void){
++ memset(&s,0,sizeof(s));inhibit=stopPending=false;acceptedSeen=false;challenge=challengeMs=lastReport=0;
++ dropped=seenDropped=0;ekfEpoch=1;motorLock=raw=false;allowed=armed=true;replies=0;landingInit();tick=1000;
++ for(int n=0;n<6;n++){tick+=25;landingTof(.395f,true,tick);pump();}
++}
++int shim_packet(const void*data,int size,void*out){
++ CRTPPacket p={.port=13,.channel=2,.size=size};if(size>30)return -1;memcpy(p.data,data,size);
++ unsigned before=replies;bool handled=landingIncoming(&p);pump();
++ if(replies>before)memcpy(out,lastReply.data,30);else memset(out,0,30);
++ return handled;
++}
++static void packet(uint8_t*p,uint8_t kind){memset(p,0,30);p[0]=MAGIC;p[1]=1;p[2]=kind;p[3]=kind==2?LANDING_PROFILE:0;w32(p+4,123);w32(p+8,tick);}
++static void startPacket(uint8_t*p){packet(p,2);float half=.5;memcpy(p+12,&half,4);w16(p+16,500);w16(p+24,LANDING_PROFILE==1?500:3000);if(LANDING_PROFILE==2){w16(p+18,35);w16(p+20,15);w16(p+22,1300);w16(p+26,1);}}
++static void start(void){uint8_t p[30],out[30];packet(p,1);shim_packet(p,12,out);startPacket(p);shim_packet(p,28,out);assert(out[13]==0&&ltActive(&s));}
++#ifndef SHARED_TEST
++int main(void){uint8_t p[30],out[30];shim_init();startPacket(p);shim_packet(p,28,out);assert(out[13]==LT_OLD&&!s.used);puts("PASS: START without fresh capability challenge rejected");
++ shim_init();start();uint32_t started=s.start;float entry=s.entry;startPacket(p);tick++;shim_packet(p,28,out);assert(out[13]==0&&s.start==started&&s.entry==entry);puts("PASS: exact duplicate START idempotent without recapture");
++ p[12]=1;shim_packet(p,28,out);assert(out[13]==LT_PACKET&&s.start==started);puts("PASS: changed duplicate rejected");
++ w32(p+4,124);shim_packet(p,28,out);assert(out[13]==LT_BUSY);puts("PASS: different active sequence rejected");
++ landingNotifyStop();tick++;pump();assert(s.phase==LT_FAULT&&s.reason==LT_STOP&&motorLock&&!armed);tick++;pump();assert(motorLock&&!armed);puts("PASS: STOP followed by hover cannot restart output; disarm and latch");
++ shim_init();start();raw=true;tick++;pump();assert(s.reason==LT_OVERRIDE&&motorLock);puts("PASS: raw override enabled during active landing faults");
++ shim_init();start();for(int n=0;n<5;n++){packet(p,1);CRTPPacket pkt={.size=12};memcpy(pkt.data,p,12);landingIncoming(&pkt);}tick++;pump();assert(s.reason==LT_QUEUE&&motorLock&&queue->count==0);puts("PASS: queue overflow bounded flush and active stop");
++ shim_init();packet(p,1);shim_packet(p,12,out);startPacket(p);tick+=101;shim_packet(p,28,out);assert(out[13]==LT_OLD&&!s.used);puts("PASS: old trigger rejected");
++ shim_init();start();landingEstimatorNote(tick,true,false);tick++;pump();assert(s.reason==LT_RESET&&motorLock);puts("PASS: EKF reset faults without altering baseline estimator math");
++ shim_init();memset(p,0,30);assert(!shim_packet(p,12,out));puts("PASS: foreign AppChannel traffic passed through");
++ shim_init();for(int n=0;n<=30;n++){memset(p,0xff,30);p[0]=MAGIC;shim_packet(p,n,out);}assert(!s.used&&!inhibit);puts("PASS: malformed packets never activate");
++ shim_init();start();motors_thrust_pwm_t pwm={0};landingOutputCheck(&pwm,true,tick);assert(s.reason==LT_SATURATION&&motorLock&&!armed);puts("PASS: PWM saturation faults before output applied");
++ printf("PASS: profile%d 12 bridge scenarios\n",LANDING_PROFILE);
++}
++#endif
+--- /dev/null
++++ b/tools/landing/tests/run_bridge.py
+@@ -0,0 +1,9 @@
++from pathlib import Path
++import subprocess,tempfile
++root=Path(__file__).resolve().parents[3]
++with tempfile.TemporaryDirectory(prefix='landing-bridge-') as tmp:
++    for profile in (1,2):
++        exe=str(Path(tmp)/str(profile))
++        subprocess.run(['cc','-std=gnu11','-Wall','-Wextra','-Werror','-Wno-unused-function','-fsanitize=undefined','-fno-sanitize-recover=all',f'-DLANDING_PROFILE={profile}',
++         '-I'+str(root/'tools/landing/tests/stubs'),'-I'+str(root/'src/modules/interface'),str(root/'tools/landing/tests/bridge_harness.c'),str(root/'src/modules/src/landing_core.c'),'-lm','-o',exe],check=True)
++        subprocess.run([exe],check=True)
+--- /dev/null
++++ b/tools/landing/tests/run_core.py
+@@ -0,0 +1,9 @@
++from pathlib import Path
++import subprocess,tempfile
++root=Path(__file__).resolve().parents[3]
++with tempfile.TemporaryDirectory(prefix='landing-core-') as tmp:
++    for profile in (1,2):
++        exe=str(Path(tmp)/str(profile))
++        subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-Wno-misleading-indentation','-fsanitize=undefined','-fno-sanitize-recover=all',f'-DLANDING_PROFILE={profile}',
++          '-I'+str(root/'src/modules/interface'),str(root/'src/modules/src/landing_core.c'),str(root/'tools/landing/tests/test_core.c'),'-lm','-o',exe],check=True)
++        subprocess.run([exe],check=True)
+--- /dev/null
++++ b/tools/landing/tests/run_output.py
+@@ -0,0 +1,67 @@
++"""Compile exact changed driver/helper function bodies with hardware stubs.
++This verifies output selection and integral freezing, not STM32 timers electrically.
++"""
++from pathlib import Path
++import subprocess,tempfile
++r=Path(__file__).resolve().parents[3]
++def function(source,signature):
++    start=source.index(signature);brace=source.index('{',start);depth=1;end=brace+1
++    while depth:
++        depth+=(source[end]=='{')-(source[end]=='}');end+=1
++    return source[start:end]
++motor=(r/'src/drivers/src/motors.c').read_text()
++att=(r/'src/modules/src/controller/attitude_pid_controller.c').read_text()
++text=r'''
++#include <assert.h>
++#include <stdint.h>
++#include <stdbool.h>
++#include <math.h>
++#include <stdio.h>
++#define NBR_OF_MOTORS 4
++#define MOTOR_M1 0
++#define BRUSHLESS 1
++#define ASSERT assert
++#define taskENTER_CRITICAL() ((void)0)
++#define taskEXIT_CRITICAL() ((void)0)
++static bool isInit=true,landingInhibit,landingOwnsOutput,forcedStop;
++static uint8_t motorSetEnable;
++static uint16_t motorPowerSet[4],motor_ratios[4],written[4];
++static uint64_t cycleTime,lastCycleTime;
++static const int MOTORS[4]={0,1,2,3};
++static uint64_t usecTimestamp(void){return 10;}
++static float pmGetBatteryVoltage(void){return 4.2f;}
++static float motorsCompensateBatteryVoltage(int id,float u,float v){(void)id;(void)v;return u;}
++static unsigned motorsBLConv16ToBits(unsigned x){return x;}
++static unsigned motorsConv16ToBits(unsigned x){return x;}
++static void writeCompare(int id,unsigned v){written[id]=v;}
++static struct Mapping {int drvType,tim;void(*setCompare)(int,unsigned);} mappings[4]={{0,0,writeCompare},{0,1,writeCompare},{0,2,writeCompare},{0,3,writeCompare}};
++static struct Mapping *motorMap[4]={&mappings[0],&mappings[1],&mappings[2],&mappings[3]};
++void motorsSetRatio(uint32_t,uint16_t);
++'''
++text+='\n'+function(motor,'void motorsSetRatio(uint32_t')+'\n'+function(motor,'void motorsStop()')
++text+=r'''
++typedef struct {float integ,outI,ki,outputLimit;} PidObject;
++static bool active;
++static bool landingIsActive(void){return active;}
++static float pidUpdate(PidObject*p,float actual,bool yaw){(void)yaw;p->integ+=actual;p->outI=2*p->integ;return 10+p->outI;}
++'''
++text+='\n'+function(att,'static float landingPidUpdate(')
++text+=r'''
++int main(void){
++ for(int mode=0;mode<=3;mode++){
++  motorSetEnable=mode;for(int k=0;k<4;k++){motorPowerSet[k]=30000+k;motorsSetRatio(k,20000);assert(written[k]>0);}
++  motorsStop();for(int k=0;k<4;k++)assert(written[k]==0&&motor_ratios[k]==0);
++ }puts("PASS: actual motorsStop and motorsSetRatio bodies force all four outputs zero for override0..3");
++ landingOwnsOutput=true;motorSetEnable=1;motorsSetRatio(0,20000);assert(written[0]==0);puts("PASS: racing raw override cannot replace active landing output");
++ motorSetEnable=0;landingInhibit=true;for(int k=0;k<4;k++){motorsSetRatio(k,50000);assert(!written[k]);}puts("PASS: completed landing inhibit blocks later high output requests");
++ PidObject p={.integ=3,.outI=6,.ki=2};active=false;assert(landingPidUpdate(&p,2,false)==20&&p.integ==5);
++ active=true;for(int k=0;k<100;k++){assert(landingPidUpdate(&p,2,false)==20&&p.integ==5&&p.outI==10);}
++ p.integ=0;p.outI=99;assert(landingPidUpdate(&p,2,false)==10&&p.outI==0);
++ p.outputLimit=5;assert(landingPidUpdate(&p,2,false)==5);
++ puts("PASS: inactive PID unchanged; active integral held without clearing differential history");
++}
++'''
++with tempfile.TemporaryDirectory(prefix='landing-output-') as tmp:
++    source=Path(tmp)/'test.c';source.write_text(text);exe=str(Path(tmp)/'test')
++    subprocess.run(['cc','-std=c11','-Wall','-Wextra','-Werror','-fsanitize=undefined','-fno-sanitize-recover=all',str(source),'-lm','-o',exe],check=True)
++    subprocess.run([exe],check=True)
+--- /dev/null
++++ b/tools/landing/tests/stubs/FreeRTOS.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/common.h
+@@ -0,0 +1,46 @@
++#pragma once
++#include <stdint.h>
++#include <stdbool.h>
++#include <stddef.h>
++#define CONFIG_ENABLE_THRUST_BAT_COMPENSATED 1
++#define VMOTOR2THRUST0 -.02476537915958403f
++#define VMOTOR2THRUST1 .06523793527519485f
++#define VMOTOR2THRUST2 -.026792504967750107f
++#define VMOTOR2THRUST3 .006776789303971145f
++#define THRUST_MAX .12f
++#define taskENTER_CRITICAL() ((void)0)
++#define taskEXIT_CRITICAL() ((void)0)
++#define T2M(t) (t)
++#define pdTRUE 1
++#define LOG_GROUP_START(...)
++#define LOG_GROUP_STOP(...)
++#define LOG_ADD(...)
++#define CRTP_PORT_PLATFORM 13
++enum {modeDisable,modeAbs,modeVelocity,controlModeLegacy=0,ControllerTypePID=1,StateEstimatorTypeKalman=2};
++typedef struct {float x,y,z;} Vec;
++typedef struct {float roll,pitch,yaw;} Att;
++typedef struct {Att attitude;Vec velocity;} state_t;
++typedef struct {Vec acc,gyro;} sensorData_t;
++typedef struct {uint32_t timestamp;struct {int x,y,z,roll,pitch,yaw;} mode;Att attitude;float thrust;} setpoint_t;
++typedef struct {int controlMode;float thrust;int16_t roll,pitch,yaw;} control_t;
++typedef struct {int32_t list[4];} motors_thrust_uncapped_t;
++typedef struct {uint16_t list[4];} motors_thrust_pwm_t;
++typedef struct {uint8_t port,channel,size,data[30];} CRTPPacket;
++typedef struct {unsigned size,count,head,capacity;uint8_t*storage;} StaticQueue_t;
++typedef StaticQueue_t *QueueHandle_t;
++QueueHandle_t xQueueCreateStatic(unsigned,unsigned,uint8_t*,StaticQueue_t*);
++int xQueueSend(QueueHandle_t,const void*,unsigned);
++int xQueueReceive(QueueHandle_t,void*,unsigned);
++uint32_t xTaskGetTickCount(void);
++int crtpSendPacket(CRTPPacket*);
++int controllerGetType(void);
++int stateEstimatorGetType(void);
++bool supervisorAreMotorsAllowedToRun(void);
++bool supervisorIsArmed(void);
++bool supervisorIsFlying(void);
++bool supervisorRequestArming(bool);
++bool motorsIsRawOverrideActive(void);
++void motorsSetLandingInhibit(void);
++void motorsSetLandingActive(void);
++float pmGetBatteryVoltage(void);
++float powerDistributionGetMaxThrust(void);
+--- /dev/null
++++ b/tools/landing/tests/stubs/controller.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/estimator.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/landing_thrust.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/log.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/motors.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/platform_defaults.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/pm.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/queue.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/supervisor.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/stubs/task.h
+@@ -0,0 +1 @@
++#include "common.h"
+--- /dev/null
++++ b/tools/landing/tests/test_core.c
+@@ -0,0 +1,58 @@
++#include "landing_core.h"
++#include <assert.h>
++#include <math.h>
++#include <stdio.h>
++#include <string.h>
++static ltInput input(void){return (ltInput){.now=1000,.rangeStamp=1000,.estimatorEpoch=1,.range=.395f,.rangeValid=true,.entry=46862,.maxCollective=65535,.maxForce=.48f,.motorsAllowed=true,.armed=true,.flying=true,.valid=true,.pid=true,.kalman=true,.accG=1};}
++static ltConfig config(void){return (ltConfig){.initial=.5f,.duration=500,.mass=.035f,.contact=.015f,.brake=1.3f,.timeout=3000,.flags=1};}
++static void prepare(ltState*s,ltInput*i){memset(s,0,sizeof(*s));*i=input();for(int n=0;n<6;n++){i->now+=25;i->rangeStamp=i->now;ltObserve(s,i);}assert(s->rangeGood);}
++static int count;
++#define PASS(x) do{puts("PASS: " x);count++;}while(0)
++int main(void){ltState s;ltInput i;ltConfig cfg=config();float out[4],rp,yaw;
++ float prev=.5f;for(unsigned t=0;t<=600;t++){float v=ltLogRatio(t);assert(v<=prev&&v>=0);prev=v;}assert(ltLogRatio(0)==.5f&&ltLogRatio(500)==0);assert(fabsf(ltLogRatio(100)-.27642098f)<1e-6);PASS("log endpoints, table value and monotonic curve");
++ ltMix(100,500,250,500,65535,out,&rp,&yaw);float mean=0;for(int k=0;k<4;k++){assert(out[k]>=0&&out[k]<=200);mean+=out[k]/4;}assert(fabsf(mean-100)<1e-4&&rp<1&&yaw<1);assert(out[0]!=out[1]);PASS("low collective preserves mean, allocates differential RP first and reduces yaw");
++ for(int n=0;n<10000;n++){float u=n*6.5f;ltMix(u,32000*sinf(n),32000*cosf(n),30000,65535,out,&rp,&yaw);mean=0;for(int k=0;k<4;k++){assert(isfinite(out[k])&&out[k]>=0&&out[k]<=65535);mean+=out[k]/4;}assert(fabsf(mean-u)<.02f);}PASS("10000 mixer allocations bounded and mean preserved");
++ prepare(&s,&i);i.rawOverride=true;assert(ltStart(&s,&i,&cfg,1)==LT_OVERRIDE);assert(!s.used);PASS("raw motor override rejects entry");
++ prepare(&s,&i);i.pid=false;assert(ltStart(&s,&i,&cfg,1)==LT_CONTROLLER);PASS("unsupported controller rejected");
++ prepare(&s,&i);i.valid=false;assert(ltStart(&s,&i,&cfg,1)==LT_SENSOR);PASS("invalid estimator rejected");
++ prepare(&s,&i);i.armed=false;assert(ltStart(&s,&i,&cfg,1)==LT_STOP);PASS("disarmed entry rejected");
++ prepare(&s,&i);cfg.initial=NAN;assert(ltStart(&s,&i,&cfg,1)==LT_CONFIG);cfg=config();PASS("NaN configuration rejected");
++ prepare(&s,&i);assert(ltStart(&s,&i,&cfg,1)==LT_OK);float captured=s.entry;i.entry=10000;assert(ltStart(&s,&i,&cfg,2)==LT_BUSY);assert(s.entry==captured);PASS("single capture and active retrigger rejected");
++ for(int fault=0;fault<5;fault++){
++  prepare(&s,&i);assert(ltStart(&s,&i,&cfg,1)==0);i.now++;
++  if(fault==0)i.stopped=true;if(fault==1)i.motorsAllowed=false;if(fault==2)i.rawOverride=true;if(fault==3)i.estimatorEpoch++;if(fault==4)i.roll=20;
++  ltStep(&s,&i);assert(s.phase==LT_FAULT&&s.target==0);i.stopped=false;i.motorsAllowed=true;i.rawOverride=false;i.roll=0;ltStep(&s,&i);assert(s.phase==LT_FAULT&&ltStart(&s,&i,&cfg,2)==LT_BUSY);
++ }PASS("STOP, supervisor, override, reset and attitude fault latch with no restart");
++ prepare(&s,&i);assert(ltStart(&s,&i,&cfg,1)==0);i.now+=21;ltStep(&s,&i);assert(s.reason==LT_TIMEOUT);PASS("missed control deadline stops, never skips into later pulse");
++ prepare(&s,&i);i.range=.12;i.now+=25;i.rangeStamp=i.now;ltObserve(&s,&i);assert(!s.rangeGood);PASS("pad edge jump cannot become trusted descent velocity");
++ if(LANDING_PROFILE==1){
++  prepare(&s,&i);i.now=UINT32_MAX-200;assert(ltStart(&s,&i,&cfg,1)==0);
++  for(int t=1;t<=500;t++){i.now++;ltStep(&s,&i);if(t<500)assert(s.phase==LT_LOG&&fabsf(s.target-s.entry*ltLogRatio(t))<.001f);}
++  assert(s.phase==LT_DONE&&s.target==0);PASS("A exact curve through tick wrap and latched complete");
++ }else{
++  prepare(&s,&i);cfg.flags=0;assert(ltStart(&s,&i,&cfg,1)==LT_CONFIG);cfg=config();PASS("B requires explicit calibration confirmation");
++  prepare(&s,&i);cfg.brake=1.5;assert(ltStart(&s,&i,&cfg,1)==LT_HEADROOM);cfg=config();PASS("35g 150 percent rejected for insufficient calibrated model thrust");
++  prepare(&s,&i);i.vz=-2;assert(ltStart(&s,&i,&cfg,1)==LT_HEADROOM);PASS("already rapid descent without stopping distance rejected");
++  prepare(&s,&i);assert(ltStart(&s,&i,&cfg,1)==0);i.now++;i.rangeValid=false;ltObserve(&s,&i);ltStep(&s,&i);assert(s.phase==LT_FAULT&&s.reason==LT_SENSOR);PASS("B range loss stops instead of blind timed flare");
++  prepare(&s,&i);assert(ltStart(&s,&i,&cfg,1)==0);i.now++;i.maxCollective=50000;ltStep(&s,&i);assert(s.reason==LT_HEADROOM);PASS("battery/thrust headroom loss stops");
++  prepare(&s,&i);assert(ltStart(&s,&i,&cfg,1)==0);s.phase=LT_CONTACT;s.phaseStart=i.now;
++  s.rangeHeight=cfg.contact+.005;s.rangeGood=true;i.vz=0;i.accG=1;
++  for(int t=0;t<70;t++){i.now++;s.lastRange=i.now;ltStep(&s,&i);}assert(s.phase==LT_CONTACT);PASS("near distance and zero velocity alone do not assert contact");
++  i.accG=1.3;for(int t=0;t<55;t++){i.now++;s.lastRange=i.now;ltStep(&s,&i);}assert(s.phase==LT_DONE&&s.target==0);PASS("contact requires height, velocity, impact and persistence");
++  prepare(&s,&i);assert(ltStart(&s,&i,&cfg,1)==0);s.phase=LT_CONTACT;s.phaseStart=i.now;s.rangeHeight=cfg.contact+.005;
++  for(int t=0;t<1600&&ltActive(&s);t++){i.now++;s.lastRange=i.now;ltStep(&s,&i);}assert(s.phase==LT_FAULT&&s.reason==LT_CONTACT_UNCONFIRMED);PASS("unconfirmed contact timeout is fault, not successful landing");
++  // Idealized vertical point mass only: test state transitions, NOT aircraft validation.
++  prepare(&s,&i);assert(ltStart(&s,&i,&cfg,1)==0);float h=.38f,v=0;bool flare=false,settle=false;
++  for(int t=1;t<4000&&ltActive(&s);t++){
++   float a=9.80665f*(s.ratio-1);v+=a*.001f;h+=v*.001f;
++   i.accG=s.ratio;
++   if(h<=0){h=0;v=0;i.accG=1.4f;}
++   i.now++;i.vz=v;
++   if(t%25==0){i.range=h+.015f;i.rangeStamp=i.now;ltObserve(&s,&i);}
++   ltStep(&s,&i);flare|=s.phase==LT_FLARE;settle|=s.phase==LT_CONTACT;
++  }
++  printf("simulation phase=%u reason=%u h=%f v=%f elapsed=%u\n",s.phase,s.reason,h,v,i.now-s.start);
++  assert(flare&&settle&&s.phase==LT_DONE);PASS("idealized point mass traverses reduction, brake, settle, confirmed stop");
++ }
++ printf("PASS: profile%d %d scenarios\n",LANDING_PROFILE,count);
++}
+--- /dev/null
++++ b/tools/landing/tests/test_host.py
+@@ -0,0 +1,82 @@
++from pathlib import Path
++import ctypes,subprocess,sys,tempfile,unittest
++from types import SimpleNamespace as N
++r=Path(__file__).resolve().parents[3]
++sys.path.insert(0,str(r/'tools/landing/host'))
++from landing_client import *
++class Callbacks:
++    def __init__(self):self.callbacks=[]
++    def add_callback(self,f):self.callbacks.append(f)
++    def remove_callback(self,f):self.callbacks.remove(f)
++    def emit(self,d):
++        for f in self.callbacks:f(d)
++class Tests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.tmp=tempfile.TemporaryDirectory(prefix='landing-host-');cls.libs={}
++        for p in (1,2):
++            so=str(Path(cls.tmp.name)/f'{p}.so')
++            subprocess.run(['cc','-shared','-fPIC','-O1','-DSHARED_TEST',f'-DLANDING_PROFILE={p}',
++              '-I'+str(r/'tools/landing/tests/stubs'),'-I'+str(r/'src/modules/interface'),
++              str(r/'tools/landing/tests/bridge_harness.c'),str(r/'src/modules/src/landing_core.c'),'-lm','-o',so],check=True)
++            lib=ctypes.CDLL(so);lib.shim_packet.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_void_p];cls.libs[p]=lib
++    @classmethod
++    def tearDownClass(cls):cls.tmp.cleanup()
++    def connect(self,profile):
++        self.lib=self.libs[profile];self.lib.shim_init();self.sent=[];self.stops=[];self.arms=[];self.callbacks=Callbacks()
++        cf=N(appchannel=N(packet_received=self.callbacks,send_packet=self.send),
++          commander=N(send_stop_setpoint=lambda:self.stops.append(True)),platform=N(send_arming_request=self.arms.append))
++        self.client=LandingClient(cf);self.addCleanup(self.client.close);return self.client
++    def send(self,data):
++        self.sent.append(bytes(data));out=ctypes.create_string_buffer(30);self.lib.shim_packet(data,len(data),out)
++        self.callbacks.emit(out.raw)
++    def test_A_actual_C_bridge(self):
++        c=self.connect(1);s=c.start(1);self.assertEqual(s.phase,1);self.assertEqual(s.target,s.entry*.5);self.assertFalse(self.stops)
++    def test_B_actual_C_bridge(self):
++        c=self.connect(2);s=c.start(2,mass_g=35,calibrated=True);self.assertEqual(s.phase,2);self.assertAlmostEqual(s.target/46862,.5,places=3)
++    def test_capability_only(self):
++        c=self.connect(1);self.assertEqual(c.capability().phase,0);self.assertEqual(len(self.sent),1)
++    def test_wrong_profile_no_start_no_raw_fallback(self):
++        c=self.connect(1)
++        with self.assertRaises(LandingError):c.start(2,mass_g=35,calibrated=True)
++        self.assertEqual(len(self.sent),1);self.assertFalse(self.stops)
++    def test_B_unready_range_does_not_send_start(self):
++        c=self.connect(2)
++        def unready(data):
++            self.sent.append(bytes(data))
++            c._receive(STATUS.pack(MAGIC,1,128,2,c._sequence,1150,0,0,0,0,0,0,0))
++        c.cf.appchannel.send_packet=unready
++        with self.assertRaises(LandingError):c.start(2,mass_g=35,calibrated=True)
++        self.assertEqual(len(self.sent),1);self.assertFalse(self.stops)
++    def test_B_requires_mass_and_confirmation(self):
++        c=self.connect(2)
++        for config in ({},{'mass_g':35},{'mass_g':float('nan'),'calibrated':True}):
++            with self.assertRaises(ValueError):c.start(2,**config)
++        self.assertFalse(self.sent)
++    def test_B_insufficient_headroom_stop_disarm(self):
++        c=self.connect(2)
++        with self.assertRaises(LandingError):c.start(2,mass_g=35,brake_ratio=1.5,calibrated=True)
++        self.assertEqual(self.stops,[True]);self.assertEqual(self.arms,[False])
++    def test_no_new_sequence_retrigger(self):
++        c=self.connect(1);c.start(1);before=len(self.sent)
++        with self.assertRaises(LandingError):c.start(1)
++        self.assertEqual(len(self.sent),before)
++    def test_lost_ack_retries_exact_packet(self):
++        c=self.connect(1);original=self.send;seen=[]
++        def drop(data):
++            if data[2]==2:seen.append(bytes(data));return
++            original(data)
++        c.cf.appchannel.send_packet=drop
++        with self.assertRaises(LandingError):c.start(1)
++        self.assertEqual(len(seen),3);self.assertTrue(all(p==seen[0] for p in seen));self.assertEqual(self.stops,[True])
++    def test_timeout_wait_done_stops(self):
++        c=self.connect(1);c.start(1)
++        with self.assertRaises(LandingError):c.wait_done(timeout=.001)
++        self.assertEqual(self.stops,[True]);self.assertEqual(self.arms,[False])
++    def test_invalid_status_ignored(self):
++        c=self.connect(1);c._receive(b'bad');self.assertIsNone(c.status)
++    def test_wire_lengths(self):
++        self.assertEqual(len(encode_start(1,1,1000)),28);self.assertEqual(STATUS.size,30)
++    def test_delayed_status_not_replace(self):
++        c=self.connect(1);s=c.capability();c._receive(STATUS.pack(MAGIC,1,128,1,c._sequence,s.firmware_ms-1,7,9,0,0,0,0,0));self.assertEqual(c.status.phase,0)
++if __name__=='__main__':unittest.main()
+--- /dev/null
++++ b/tools/landing/tests/validate_compatibility.py
+@@ -0,0 +1,29 @@
++from pathlib import Path
++import json,hashlib,sys
++r=Path(__file__).resolve().parents[3];b=r.parent;original=b.parent/'baseline/firmware'
++sys.path.insert(0,str(r/'tools/verify'))
++from elf_sanity import ElfFile,check_structs
++snapshot=json.loads((b/'reference/baseline_v2-source-hashes.json').read_text())
++allowed={'src/modules/src/Kbuild','src/modules/src/platformservice.c','src/modules/src/stabilizer.c',
++'src/modules/src/controller/controller_pid.c','src/modules/src/controller/attitude_pid_controller.c',
++'src/modules/src/commander.c','src/modules/src/supervisor.c','src/modules/src/estimator/estimator_kalman.c',
++'src/deck/drivers/src/zranger2.c','src/drivers/interface/motors.h','src/drivers/src/motors.c'}
++changed=[]
++for name,digest in snapshot.items():
++    assert hashlib.sha256((original/name).read_bytes()).hexdigest()==digest,('original changed',name)
++    if hashlib.sha256((r/name).read_bytes()).hexdigest()!=digest:
++        assert name in allowed,('unplanned change',name)
++        changed.append(name)
++# Protected sensor fusion and existing PC telemetry are part of the full hash audit.
++for group in ('log','param'):
++    with (b/'reference/baseline_v2/cf2.elf').open('rb') as f:old=check_structs(ElfFile(f),group,False)
++    for variant in ('a','b'):
++        with (r/f'build_{variant}/cf2.elf').open('rb') as f:new=check_structs(ElfFile(f),group,False)
++        assert all(new.get(n)==t for n,t in old.items()),(group,variant)
++        additions=set(new)-set(old)
++        if group=='param':assert not additions
++        else:assert len(additions)==20 and all(n.startswith('land.') for n in additions)
++        assert (r/f'build_{variant}/.config').read_bytes()==(b/'reference/baseline_v2/build.config').read_bytes()
++        print(f'PASS: {variant} {group}: {len(old)} original names/types/flags preserved; {len(additions)} additive entries')
++print(json.dumps({'baseline_files_checked':len(snapshot),'modified_files':sorted(changed)},indent=2))
++print('PASS: original v2 unchanged, protected ToF guard/EKF math/Flow/telemetry host unchanged, configs identical')
