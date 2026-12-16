@@ -37,11 +37,11 @@ stateDiagram-v2
  RECOVERY_EXIT --> FAILED: unable to certify exit
 ```
 
-진행 방향 signed distance s=n·(p−p_gate)。완료는 s > depth/2 + vehicle_rear_extent + E_s 이고, swept envelope 의 개구부 포함 증거와 exit 도달을 함께 요구한다. 좌표는 04 를 따른다. 영상에서 사라진 것만으로 완료하지 않는다.
+진행 방향 signed distance s=n·(p−p_gate). 완료는 s > depth/2 + vehicle_rear_extent + E_s 이고, swept envelope 의 개구부 포함 증거와 exit 도달을 함께 요구한다. 좌표는 04 를 따른다. 영상에서 사라진 것만으로 완료하지 않는다.
 
 PROPOSED: rotor 외형, roll/pitch 변화, yaw, latency, 위치오차를 포함한 3D swept volume 을 검사한다. 접근은 06 의 제동거리식, 통과는 exit 까지의 오차전파를 사용한다. Gate 개수·형상·순서는 config 로 변경한다.
 
-## 制御権 handoff transaction
+## 제어권 handoff transaction
 
 | 이벤트 | 증거 | owner 처리 |
 |---|---|---|

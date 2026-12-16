@@ -37,7 +37,7 @@ MEASURED: 자료는 160×160 mono8 이나 실제 crop/downsample config 와 cali
 | RadioStateSample | boot/session, source_timestamp 및 domain, host_rx_monotonic, 각 field 의 epoch, pose/twist, quality, covariance 또는 unknown flag |
 | CameraFrame | session, sequence 와 bit 폭, capture tick/domain/semantics, arrival·assembly 시각, exposure interval, image geometry/version |
 | TimeAssociation | capture_host_interval [t_lo,t_hi], clock mapping version, interpolation bracket IDs, uncertainty, extrapolation flag |
-| LandmarkObservation | ID·角点·bearing·optional pose, covariance, confidence, frame identity, calibration version |
+| LandmarkObservation | ID·코너점·bearing·optional pose, covariance, confidence, frame identity, calibration version |
 | NavigationEstimate | continuous odom, map alignment, state age, drift budget, valid_until, reason |
 
 UNKNOWN covariance 를 zero 로 encode 하지 않는다. 단위는 m,s,rad 이며 raw Euler deg,ToFmm 를 ingress 에서 변환한다. Host steady time 은 duration/TTL 에, ROS time 은 recording/TF 에 사용하고 변환 epoch 를 명시한다. ROS clock jump 는 별도 session invalidation 대상이다.

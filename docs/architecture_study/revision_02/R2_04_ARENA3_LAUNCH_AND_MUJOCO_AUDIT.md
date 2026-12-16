@@ -65,7 +65,7 @@ flowchart TD
 |Ring|center(6.2,−.65,1.2),innerD.9m,tube radius.025m|가정;48 capsule collision |
 |Pillar|center(7.5,.65,.7),radius.16,height1.4m|가정 |
 |Wall|center(8.7,−.55,.65),full .14×.96×1.3m|가정 |
-|Spawn|(.8,−.75,.1),yaw0|초기 설정;ID1方向 |
+|Spawn|(.8,−.75,.1),yaw0|초기 설정;ID1 방향 |
 |ID1/ID2|(2.6,−.75,1.05)/(4.2,.75,1.05)|배치가정 |
 |마커|ID0~5,21×20cm black print 해석|제작외형공개,code 크기해석은가정 |
 |Vehicle|.322×.220×.251m,mast 제외|차량외형공개규격;세부차체가정 |
