@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----------------------------------------------------------------------------
-Exceptions
-
-firmware/patches/*.patch are modifications of bitcraze/crazyflie-firmware,
-which is licensed under GPL-3.0. Those patches are distributed under GPL-3.0.
-
-camera/gap8_patches/*.patch modify bitcraze/aideck-gap8-examples and follow
-that project's license.

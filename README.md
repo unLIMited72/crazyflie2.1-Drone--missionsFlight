@@ -135,7 +135,8 @@ ROS 2 Humble 위에서 **호스트 PC의 영상 인지 + 무선 속도/높이 �
 ```text
 crazyflie2.1-Drone--missionsFlight/
 ├── README.md
-├── LICENSE                       # MIT (펌웨어 패치는 GPL-3.0 예외)
+├── LICENSE                       # MIT
+├── NOTICE                        # 라이선스 예외 (펌웨어 패치 GPL-3.0 등)
 ├── requirements.txt              # 호스트 Python 의존성 (pip)
 ├── ros2_ws/                      # ROS 2 Humble colcon 워크스페이스
 │   ├── src/
@@ -381,7 +382,7 @@ K = [[94.9075, 0, 82.1223], [0, 94.9882, 82.0845], [0, 0, 1]]   D = [-0.07975, 0
 [MIT License](LICENSE) © 2026 unLIMited72
 
 예외: `firmware/patches/`는 GPL-3.0인 crazyflie-firmware를 수정한 것이므로 GPL-3.0을 따릅니다.
-`camera/gap8_patches/`는 aideck-gap8-examples의 라이선스를 따릅니다.
+`camera/gap8_patches/`는 aideck-gap8-examples의 라이선스를 따릅니다. ([NOTICE](NOTICE))
 
 ## 감사의 말
 
