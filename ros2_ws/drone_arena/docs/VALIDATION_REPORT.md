@@ -10,7 +10,7 @@
 | `tests/test_planning.py` | 52 | 통과 |
 | 합계 | **81** | 실패·오류·건너뜀 0 |
 
-근거: [pytest 로그](../outputs/test_results.log), [JUnit XML](../outputs/test_results.xml). 최신 로그의 실행 시간은 7.56초다. 시간은 해당 환경의 한 실행 기록이며 성능 상한이 아니다. ID 범위 등의 파라미터별 실행을 포함한 사례 수이며 실제 비행 횟수가 아니다. 개별 사례 목록은 [test_inventory.csv](evidence/test_inventory.csv)에 보존했다.
+근거: pytest 로그(저장소에 미포함), JUnit XML(저장소에 미포함). 최신 로그의 실행 시간은 7.56초다. 시간은 해당 환경의 한 실행 기록이며 성능 상한이 아니다. ID 범위 등의 파라미터별 실행을 포함한 사례 수이며 실제 비행 횟수가 아니다. 개별 사례 목록은 [test_inventory.csv](evidence/test_inventory.csv)에 보존했다.
 
 기록 환경은 Python 3.10.12, PySide6 6.12.0, pytest 9.2.0이다. 문서화 시 설치 환경 조회에서는 NumPy 2.2.6, PyYAML 6.0.3, Matplotlib 3.10.9를 확인했다. 이들은 현재 환경 관측값이며 모든 버전 조합의 호환성을 보장하는 lock 파일은 아니다.
 
@@ -65,7 +65,7 @@ GUI 시험은 `QT_QPA_PLATFORM=offscreen`을 사용했다. 화면 위젯과 이�
 
 ## 4. 산출물 일관성 대조
 
-[수치 요약 JSON](../outputs/validation_summary.json)의 CSV/JSON/YAML/2D·3D PNG 해시 5개가 실제 파일과 모두 일치함을 확인했다. CSV 표본 수·시간·미션별 수·열 이름, JSON 설정 hash도 대조 대상이다. 설정 hash는 다음과 같다.
+수치 요약 JSON(저장소에 미포함)의 CSV/JSON/YAML/2D·3D PNG 해시 5개가 실제 파일과 모두 일치함을 확인했다. CSV 표본 수·시간·미션별 수·열 이름, JSON 설정 hash도 대조 대상이다. 설정 hash는 다음과 같다.
 
 ```text
 2dfb3c16e9588e1f66c9c4d696e15255c693a032527516568b796b1a99b99d47

@@ -45,10 +45,10 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 QT_QPA_PLATFORM=offscreen ../.venv/bin/python -
 
 CSV/JSON/YAML 실제 생성: **140초, 2,801표본, REFERENCE_ONLY, flight_authorized=false**. JSON/YAML에는 도로·건물을 포함한 설정 전체가 포함된다. CSV는 비행 참고 표본이므로 전체 지도는 별도 YAML/JSON과 함께 전달해야 한다.
 
-- [현재 편집 화면](../outputs/photo_editor.png)
-- [2D 결과](../outputs/photo_reference.2d.png) / [3D 결과](../outputs/photo_reference.3d.png)
+- 현재 편집 화면(저장소에 미포함)
+- 2D 결과(저장소에 미포함) / 3D 결과(저장소에 미포함)
 - [샘플 지도](../configs/photo_arena.yaml)
-- [CSV](../outputs/photo_reference.csv) / [JSON](../outputs/photo_reference.json) / [YAML](../outputs/photo_reference.yaml)
-- [테스트 XML](../outputs/photo_tests.xml)
+- CSV(저장소에 미포함) / JSON(저장소에 미포함) / YAML(저장소에 미포함)
+- 테스트 XML(저장소에 미포함)
 
 기존 v0.2.1 인수인계 ZIP·해시 목록·종합 보고서는 당시 스냅샷이다. 이번 v0.3.0 변경을 포함하는 재패키징으로 취급하지 않는다.

@@ -72,7 +72,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### crazyflie_top_level
 
-[crazyswarm2_ws/src/crazyflie_top_level/config/top_level_m1_m2_m3_v2.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_top_level/config/top_level_m1_m2_m3_v2.yaml)
+crazyswarm2_ws/src/crazyflie_top_level/config/top_level_m1_m2_m3_v2.yaml
 
 ```text
 1: crazyflie_top_level_node:
@@ -93,7 +93,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 16:     child_endpoints.MISSION_3: /MISSION_3/control
 ```
 
-[crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_fsm_core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_fsm_core.hpp)
+crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_fsm_core.hpp
 
 ```text
 10:   explicit TopLevelFsmCore(std::vector<Phase> sequence);
@@ -105,13 +105,13 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 67:   enum class Pending {NONE, START_OWNER, PAUSE_OWNER, RESUME_OWNER, ABORT_FENCE,
 ```
 
-[crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_node.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_node.hpp)
+crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_node.hpp
 
 ```text
 33:   std::uint64_t expected_generation_{0}, expected_session_{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_types.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_types.hpp)
+crazyswarm2_ws/src/crazyflie_top_level/include/crazyflie_top_level/top_level_types.hpp
 
 ```text
 9: enum class Phase {IDLE, STARTUP, MISSION_1, MISSION_2, MISSION_3, FINAL_LANDING, COMPLETE};
@@ -125,7 +125,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 64:   std::uint64_t failure_status_sequence{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_top_level/src/top_level_fsm_core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_top_level/src/top_level_fsm_core.cpp)
+crazyswarm2_ws/src/crazyflie_top_level/src/top_level_fsm_core.cpp
 
 ```text
 8: TopLevelFsmCore::TopLevelFsmCore(std::vector<Phase> sequence) : sequence_(std::move(sequence))
@@ -170,7 +170,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 442:     case Phase::COMPLETE:return "COMPLETE";} return "UNKNOWN";
 ```
 
-[crazyswarm2_ws/src/crazyflie_top_level/src/top_level_node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_top_level/src/top_level_node.cpp)
+crazyswarm2_ws/src/crazyflie_top_level/src/top_level_node.cpp
 
 ```text
 22:     "mission_sequence", {"STARTUP", "MISSION_1", "MISSION_2", "MISSION_3", "FINAL_LANDING"});
@@ -204,7 +204,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### crazyflie_startup
 
-[crazyswarm2_ws/src/crazyflie_startup/config/startup.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_startup/config/startup.yaml)
+crazyswarm2_ws/src/crazyflie_startup/config/startup.yaml
 
 ```text
 1: crazyflie_startup_node:
@@ -232,7 +232,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 23:     stabilization_dwell_s: 0.5
 ```
 
-[crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/crtp_state_input.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/crtp_state_input.hpp)
+crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/crtp_state_input.hpp
 
 ```text
 31:  uint64_t status_sequence{}; uint32_t tof_samples{};
@@ -248,19 +248,19 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 77:   health_sub_=node.create_subscription<std_msgs::msg::Bool>(base+"/crtp/health",rclcpp::QoS(1).reliable().transient_local(),[this](std_msgs::msg::Bool::ConstSharedPtr m){value_.health=m->data;health_at_=secondsNow();});
 ```
 
-[crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_fsm_core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_fsm_core.hpp)
+crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_fsm_core.hpp
 
 ```text
 11:     std::uint64_t generation, double now_s);
 ```
 
-[crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_node.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_node.hpp)
+crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_node.hpp
 
 ```text
 25:  uint64_t run_session_{0},revision_{0},status_sequence_{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_types.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_types.hpp)
+crazyswarm2_ws/src/crazyflie_startup/include/crazyflie_startup/startup_types.hpp
 
 ```text
 8: enum class StartupState {IDLE, PRECHECK, COUNTDOWN, ARM_CHECK, ARMING, TAKEOFF,
@@ -273,7 +273,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 38:   std::uint64_t generation{0}; std::string failure_reason;
 ```
 
-[crazyswarm2_ws/src/crazyflie_startup/src/startup_fsm_core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_startup/src/startup_fsm_core.cpp)
+crazyswarm2_ws/src/crazyflie_startup/src/startup_fsm_core.cpp
 
 ```text
 9:   const double values[] = {config.precheck_timeout_s, config.countdown_s, config.arm_timeout_s,
@@ -295,7 +295,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 118:       else if (now_s - takeoff_started_ >= config_.takeoff_timeout_s) fail("STABILIZATION_TIMEOUT");
 ```
 
-[crazyswarm2_ws/src/crazyflie_startup/src/startup_node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_startup/src/startup_node.cpp)
+crazyswarm2_ws/src/crazyflie_startup/src/startup_node.cpp
 
 ```text
 10:   c.precheck_timeout_s = node.declare_parameter<double>("precheck_timeout_s", 3.0);
@@ -328,7 +328,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### crazyflie_autonomy
 
-[crazyswarm2_ws/src/crazyflie_autonomy/config/autonomy.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/config/autonomy.yaml)
+crazyswarm2_ws/src/crazyflie_autonomy/config/autonomy.yaml
 
 ```text
 1: crazyflie_autonomy_node:
@@ -344,7 +344,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 11:     emergency_touchdown_dwell_ms: 500
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/autonomy_node.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/autonomy_node.hpp)
+crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/autonomy_node.hpp
 
 ```text
 62:     std::uint64_t generation{0};
@@ -355,13 +355,13 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 119:   std::uint64_t router_status_sequence_{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_router.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_router.hpp)
+crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_router.hpp
 
 ```text
 57:   // Sensor ingestion only, not a command ingress. Duplicates cannot renew freshness.
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_router_types.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_router_types.hpp)
+crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_router_types.hpp
 
 ```text
 12: enum class CommandOwner {NONE, STARTUP, MISSION_1, MISSION_2, MISSION_3, FINAL_LANDING};
@@ -377,7 +377,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 76:   std::uint64_t generation{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_types.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_types.hpp)
+crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/command_types.hpp
 
 ```text
 10: enum class DiscreteAction {ARM, DISARM, TAKEOFF, LAND, NOTIFY_SETPOINTS_STOP};
@@ -385,13 +385,13 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 54: enum class ServiceOutcome
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/router_vehicle_state.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/router_vehicle_state.hpp)
+crazyswarm2_ws/src/crazyflie_autonomy/include/crazyflie_autonomy/router_vehicle_state.hpp
 
 ```text
 15:   std::uint64_t status_sequence{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/src/autonomy_node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/src/autonomy_node.cpp)
+crazyswarm2_ws/src/crazyflie_autonomy/src/autonomy_node.cpp
 
 ```text
 41: const char * freshness(bool valid)
@@ -440,7 +440,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 441:     freshness(vehicle.status_valid), endpoints ? "AVAILABLE" : "UNAVAILABLE",
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/src/command_router.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/src/command_router.cpp)
+crazyswarm2_ws/src/crazyflie_autonomy/src/command_router.cpp
 
 ```text
 35:   std::uint64_t latest_motion_sequence{0};
@@ -501,14 +501,14 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 731:     v.status_sequence <= s->touchdown_status_sequence) return;
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/src/crazyflie_command_client.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/src/crazyflie_command_client.cpp)
+crazyswarm2_ws/src/crazyflie_autonomy/src/crazyflie_command_client.cpp
 
 ```text
 121:   hover_publisher_ = node.create_publisher<crazyflie_interfaces::msg::Hover>(
 132:   timeout_timer_ = node.create_wall_timer(std::chrono::milliseconds(20), [weak_state, now_function]() {
 ```
 
-[crazyswarm2_ws/src/crazyflie_autonomy/src/crtp_router_state_input.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_autonomy/src/crtp_router_state_input.cpp)
+crazyswarm2_ws/src/crazyflie_autonomy/src/crtp_router_state_input.cpp
 
 ```text
 12: : CrtpRouterStateInput(node.declare_parameter("raw_timeout_s", 0.3),
@@ -525,7 +525,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### crazyflie_safety
 
-[crazyswarm2_ws/src/crazyflie_safety/config/safety_m1_m2_ring.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_safety/config/safety_m1_m2_ring.yaml)
+crazyswarm2_ws/src/crazyflie_safety/config/safety_m1_m2_ring.yaml
 
 ```text
 1: crazyflie_safety_monitor_node:
@@ -583,7 +583,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 53:     required_sensors.mission_3.flow: false
 ```
 
-[crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/safety_monitor_node.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/safety_monitor_node.hpp)
+crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/safety_monitor_node.hpp
 
 ```text
 36:   double projection_timeout_s_{0.15};
@@ -593,7 +593,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 63:   std::uint64_t request_sequence_{0}, status_sequence_{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/safety_types.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/safety_types.hpp)
+crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/safety_types.hpp
 
 ```text
 9: enum class Phase {UNKNOWN, IDLE, STARTUP, MISSION_1, MISSION_2, MISSION_3, FINAL_LANDING, COMPLETE};
@@ -601,7 +601,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 11: enum class Directive {NONE, NORMAL, HOLD, EMERGENCY_LAND};
 ```
 
-[crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/state_input.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/state_input.hpp)
+crazyswarm2_ws/src/crazyflie_safety/include/crazyflie_safety/state_input.hpp
 
 ```text
 34:   bool ingest(uint32_t timestamp, const std::vector<float>& data, double now, bool attitude) {
@@ -610,7 +610,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 37:     stamp=timestamp; valid=data.size()==6;
 ```
 
-[crazyswarm2_ws/src/crazyflie_safety/src/safety_monitor_core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_safety/src/safety_monitor_core.cpp)
+crazyswarm2_ws/src/crazyflie_safety/src/safety_monitor_core.cpp
 
 ```text
 261:   switch (v) {case Phase::IDLE:return "IDLE"; case Phase::STARTUP:return "STARTUP";
@@ -619,7 +619,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 264:     case Phase::COMPLETE:return "COMPLETE"; case Phase::UNKNOWN:return "UNKNOWN";} return "UNKNOWN";
 ```
 
-[crazyswarm2_ws/src/crazyflie_safety/src/safety_monitor_node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_safety/src/safety_monitor_node.cpp)
+crazyswarm2_ws/src/crazyflie_safety/src/safety_monitor_node.cpp
 
 ```text
 69:   raw_timeout_ = declare_parameter<double>("freshness.raw_timeout_s", 0.3);
@@ -658,7 +658,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### crazyflie_final_landing
 
-[crazyswarm2_ws/src/crazyflie_final_landing/config/final_landing_integrated_v2.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_final_landing/config/final_landing_integrated_v2.yaml)
+crazyswarm2_ws/src/crazyflie_final_landing/config/final_landing_integrated_v2.yaml
 
 ```text
 1: crazyflie_final_landing_node:
@@ -693,20 +693,20 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 30:     sim_allow_touchdown_complete_without_disarm_confirmation: false
 ```
 
-[crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_fsm_core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_fsm_core.hpp)
+crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_fsm_core.hpp
 
 ```text
 22:   std::uint64_t touchdown_status_sequence_{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_node.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_node.hpp)
+crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_node.hpp
 
 ```text
 25:  double m3_completed_at_{-1}; uint64_t m3_completed_generation_{0}, previous_generation_{0};
 35:  uint64_t run_session_{0},revision_{0},status_sequence_{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_types.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_types.hpp)
+crazyswarm2_ws/src/crazyflie_final_landing/include/crazyflie_final_landing/final_landing_types.hpp
 
 ```text
 8: enum class State {IDLE, ENTRY_CHECK, LAND_REQUEST, DESCENT_MONITOR, TOUCHDOWN_CHECK,
@@ -718,7 +718,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 41:   std::uint64_t generation{0}; std::uint32_t land_request_count{0}, disarm_request_count{0};
 ```
 
-[crazyswarm2_ws/src/crazyflie_final_landing/src/final_landing_fsm_core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_final_landing/src/final_landing_fsm_core.cpp)
+crazyswarm2_ws/src/crazyflie_final_landing/src/final_landing_fsm_core.cpp
 
 ```text
 9:   const double values[] = {config.entry_check_timeout_s, config.handoff_max_tof_m,
@@ -752,7 +752,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 144:     case State::FAILED:return "FAILED";} return "UNKNOWN";
 ```
 
-[crazyswarm2_ws/src/crazyflie_final_landing/src/final_landing_node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/crazyflie_final_landing/src/final_landing_node.cpp)
+crazyswarm2_ws/src/crazyflie_final_landing/src/final_landing_node.cpp
 
 ```text
 11:   c.entry_check_timeout_s = node.declare_parameter<double>("entry_check_timeout_s", 3.0);
@@ -790,7 +790,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_marker_perception
 
-[crazyswarm2_ws/src/dynamic_drone_marker_perception/config/camera_sim.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_marker_perception/config/camera_sim.yaml)
+crazyswarm2_ws/src/dynamic_drone_marker_perception/config/camera_sim.yaml
 
 ```text
 1: %YAML:1.0
@@ -824,7 +824,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 29: 
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_marker_perception/config/marker_perception.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_marker_perception/config/marker_perception.yaml)
+crazyswarm2_ws/src/dynamic_drone_marker_perception/config/marker_perception.yaml
 
 ```text
 1: marker_perception_node:
@@ -851,7 +851,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 22: 
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/frame_association.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/frame_association.hpp)
+crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/frame_association.hpp
 
 ```text
 11:   uint32_t frame_sequence = 0;
@@ -861,7 +861,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 31:   if (age_s > stale_timeout_s) {return JoinDecision::Expire;}
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/frame_order.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/frame_order.hpp)
+crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/frame_order.hpp
 
 ```text
 8: enum class FrameOrder {First, Forward, NewSession, Duplicate, Backward};
@@ -876,14 +876,14 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 32:   uint32_t sequence_ = 0;
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/marker_tracker.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/marker_tracker.hpp)
+crazyswarm2_ws/src/dynamic_drone_marker_perception/include/dynamic_drone_marker_perception/marker_tracker.hpp
 
 ```text
 12: enum class TrackingState : uint8_t {Uninitialized, Measured, PredictOnly, Lost, NumericalFailure};
 29:   double lost_timeout_s = 0.50;
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_marker_perception/src/marker_perception_node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_marker_perception/src/marker_perception_node.cpp)
+crazyswarm2_ws/src/dynamic_drone_marker_perception/src/marker_perception_node.cpp
 
 ```text
 131:     tracker_config.lost_timeout_s = declare_parameter<double>("tracker.lost_timeout_s", 0.50);
@@ -906,7 +906,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 442:   double join_timeout_s_ = 0.0;
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_marker_perception/src/marker_tracker.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_marker_perception/src/marker_tracker.cpp)
+crazyswarm2_ws/src/dynamic_drone_marker_perception/src/marker_tracker.cpp
 
 ```text
 14:     config_.lost_timeout_s < config_.max_predict_s || config_.max_pose_jump_m <= 0)
@@ -916,7 +916,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_m1_guidance
 
-[crazyswarm2_ws/src/dynamic_drone_m1_guidance/config/m1_guidance_integrated_gate.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m1_guidance/config/m1_guidance_integrated_gate.yaml)
+crazyswarm2_ws/src/dynamic_drone_m1_guidance/config/m1_guidance_integrated_gate.yaml
 
 ```text
 1: m1_guidance_node:
@@ -974,7 +974,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 53:     terminal_gate.passage.maximum_yaw_rate_radps: 0.06
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/core.hpp)
+crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/core.hpp
 
 ```text
 12: enum class State
@@ -984,7 +984,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 158:   std::uint64_t generation{0};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/node.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/node.hpp)
+crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/node.hpp
 
 ```text
 69:   std::uint64_t status_sequence_{0};
@@ -992,13 +992,13 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 78:   std::uint32_t ttl_ms_{200};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/observation_adapter.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/observation_adapter.hpp)
+crazyswarm2_ws/src/dynamic_drone_m1_guidance/include/dynamic_drone_m1_guidance/observation_adapter.hpp
 
 ```text
 45:   std::uint32_t sequence_{0};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/core.cpp)
+crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/core.cpp
 
 ```text
 168:     case State::WAITING: return "WAITING";
@@ -1019,7 +1019,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 293:   if (request.run != context_.run || request.generation < context_.generation) {return false;}
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/node.cpp)
+crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/node.cpp
 
 ```text
 127:   parameter("turn.scan_timeout_s", config.scan_timeout);
@@ -1059,7 +1059,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 575:          << ",\"frame_sequence\":" << observation.native.sequence
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/observation_adapter.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/observation_adapter.cpp)
+crazyswarm2_ws/src/dynamic_drone_m1_guidance/src/observation_adapter.cpp
 
 ```text
 32:   sequence_ = 0U;
@@ -1070,7 +1070,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_gate_core
 
-[crazyswarm2_ws/src/dynamic_drone_gate_core/include/dynamic_drone_gate_core/gate_core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_gate_core/include/dynamic_drone_gate_core/gate_core.hpp)
+crazyswarm2_ws/src/dynamic_drone_gate_core/include/dynamic_drone_gate_core/gate_core.hpp
 
 ```text
 16:   std::uint32_t sequence{0};
@@ -1078,7 +1078,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 95:   double timeout_s{120.0};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_gate_core/src/gate_core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_gate_core/src/gate_core.cpp)
+crazyswarm2_ws/src/dynamic_drone_gate_core/src/gate_core.cpp
 
 ```text
 25:       height_gain_m_per_px, height_offset_limit_m, stale_timeout_s, ready_width_px,
@@ -1090,7 +1090,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 343:   if (now - started_at_ > config_.timeout_s) {
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_gate_core/src/gate_detector.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_gate_core/src/gate_detector.cpp)
+crazyswarm2_ws/src/dynamic_drone_gate_core/src/gate_detector.cpp
 
 ```text
 324:   if (!feature.measured || !std::isfinite(age_s) || age_s < 0 || age_s > config_.stale_timeout_s ||
@@ -1098,7 +1098,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_m2_perception
 
-[crazyswarm2_ws/src/dynamic_drone_m2_perception/config/m2_perception_final.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_perception/config/m2_perception_final.yaml)
+crazyswarm2_ws/src/dynamic_drone_m2_perception/config/m2_perception_final.yaml
 
 ```text
 1: m2_perception_node:
@@ -1150,19 +1150,19 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 47:       enabled: true
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_perception/include/dynamic_drone_m2_perception/ring_tracker_core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_perception/include/dynamic_drone_m2_perception/ring_tracker_core.hpp)
+crazyswarm2_ws/src/dynamic_drone_m2_perception/include/dynamic_drone_m2_perception/ring_tracker_core.hpp
 
 ```text
 20:   double lost_timeout_s{0.75};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_perception/include/dynamic_drone_m2_perception/types.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_perception/include/dynamic_drone_m2_perception/types.hpp)
+crazyswarm2_ws/src/dynamic_drone_m2_perception/include/dynamic_drone_m2_perception/types.hpp
 
 ```text
 9: enum class TrackState : std::uint8_t
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_perception/src/node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_perception/src/node.cpp)
+crazyswarm2_ws/src/dynamic_drone_m2_perception/src/node.cpp
 
 ```text
 83:     wall_pub_ = create_publisher<dynamic_drone_m2_interfaces::msg::WallObservation>(
@@ -1183,7 +1183,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 386:   std::uint32_t last_sequence_{0U};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_perception/src/ring_tracker_core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_perception/src/ring_tracker_core.cpp)
+crazyswarm2_ws/src/dynamic_drone_m2_perception/src/ring_tracker_core.cpp
 
 ```text
 19:     depth_ratio_gate <= 0.0 || map_distance_gate_m <= 0.0 || lost_timeout_s <= 0.0 ||
@@ -1193,7 +1193,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_m2_guidance
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/config/m2_guidance_terminal_gate_block_active_view.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/config/m2_guidance_terminal_gate_block_active_view.yaml)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/config/m2_guidance_terminal_gate_block_active_view.yaml
 
 ```text
 1: m2_guidance_node:
@@ -1263,7 +1263,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 65:       prediction_timeout_s: 12.0
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/block_core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/block_core.hpp)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/block_core.hpp
 
 ```text
 14:   double dwell_s{0.35}, observation_timeout_s{0.25}, acquisition_timeout_s{35.0};
@@ -1273,7 +1273,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 59:   std::uint64_t session_{0}, tick_{0};std::uint32_t sequence_{0};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/core.hpp)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/core.hpp
 
 ```text
 11: enum class State
@@ -1284,14 +1284,14 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 171:   std::uint32_t alignment_sequence_{0};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/terminal_gate_config.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/terminal_gate_config.hpp)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/terminal_gate_config.hpp
 
 ```text
 49:   parameter("terminal_gate.timing.stale_timeout_s", config.stale_timeout_s);
 62:   parameter("terminal_gate.timing.timeout_s", config.timeout_s);
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/wall_core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/wall_core.hpp)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/include/dynamic_drone_m2_guidance/wall_core.hpp
 
 ```text
 8:   double scan_angle{0.7853981633974483}, scan_rate{.25}, timeout_s{90};
@@ -1300,7 +1300,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 49:   double x_{0},y_{0},pvx_{0},pvy_{0};std::uint64_t tick_{0},session_{0};std::uint32_t sequence_{0};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/block_core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/block_core.cpp)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/block_core.cpp
 
 ```text
 9:     observation_timeout_s,acquisition_timeout_s,vehicle_radius_m,boundary_error_m,tracking_margin_m,
@@ -1319,7 +1319,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 220:                   if (target_>c_.maximum_distance_m || target_/c_.passage_speed+1>c_.prediction_timeout_s) {
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/core.cpp)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/core.cpp
 
 ```text
 20:     scan_timeout_s <= 0.0 || facing_dwell_s < 0.0 || observation_timeout_s <= 0.0 ||
@@ -1363,7 +1363,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 393:     case State::PAUSED: return "PAUSED";
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/node.cpp)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/node.cpp
 
 ```text
 66:     const int ttl = declare_parameter<int>("command_ttl_ms", 200);
@@ -1430,7 +1430,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 793:   std::uint32_t ttl_ms_{200U};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/wall_core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/wall_core.cpp)
+crazyswarm2_ws/src/dynamic_drone_m2_guidance/src/wall_core.cpp
 
 ```text
 12:   for(double a:{scan_angle,scan_rate,timeout_s,lateral_speed,forward_speed,passage_speed,radius,boundary_error,tracking_margin,prediction_s,post_clearance,rear_error,observation_descent_limit_m,observation_descent_rate_mps,observation_near_depth_m,floor_limit_v,camera_fy,camera_cy}) {
@@ -1442,7 +1442,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_m3_rover_tracker
 
-[crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/config/m3_rover_tracker.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/config/m3_rover_tracker.yaml)
+crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/config/m3_rover_tracker.yaml
 
 ```text
 1: m3_rover_tracker_node:
@@ -1512,13 +1512,13 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 65:     velocity_gate_mps: 0.65
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/include/dynamic_drone_m3_rover_tracker/pose_refinement.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/include/dynamic_drone_m3_rover_tracker/pose_refinement.hpp)
+crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/include/dynamic_drone_m3_rover_tracker/pose_refinement.hpp
 
 ```text
 17: enum class PoseSource : uint8_t {Common = 0, Iterative = 1, Ippe = 2, IppeSquare = 3};
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/include/dynamic_drone_m3_rover_tracker/rover_tracker.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/include/dynamic_drone_m3_rover_tracker/rover_tracker.hpp)
+crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/include/dynamic_drone_m3_rover_tracker/rover_tracker.hpp
 
 ```text
 11: enum class TrackState : uint8_t {Uninitialized, Reacquiring, Measured, PredictOnly, Lost};
@@ -1528,7 +1528,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 39:   double tracking_timeout_s = 0.60;
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/src/m3_rover_tracker_node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/src/m3_rover_tracker_node.cpp)
+crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/src/m3_rover_tracker_node.cpp
 
 ```text
 215:     config.prediction_timeout_s = declare_parameter<double>("prediction_timeout_s", 0.30);
@@ -1544,7 +1544,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 349:     output.frame_sequence = array.frame_sequence;
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/src/rover_tracker.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/src/rover_tracker.cpp)
+crazyswarm2_ws/src/dynamic_drone_m3_rover_tracker/src/rover_tracker.cpp
 
 ```text
 32:     config_.max_frame_gap_s <= 0.0 || config_.prediction_timeout_s < 0.0 ||
@@ -1560,7 +1560,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_m3_guidance
 
-[crazyswarm2_ws/src/dynamic_drone_m3_guidance/config/m3_guidance_integrated_v2.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_guidance/config/m3_guidance_integrated_v2.yaml)
+crazyswarm2_ws/src/dynamic_drone_m3_guidance/config/m3_guidance_integrated_v2.yaml
 
 ```text
 1: m3_guidance_node:
@@ -1630,7 +1630,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 65:     straight_course_motion_axis_x: 1.0
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m3_guidance/include/dynamic_drone_m3_guidance/core.hpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_guidance/include/dynamic_drone_m3_guidance/core.hpp)
+crazyswarm2_ws/src/dynamic_drone_m3_guidance/include/dynamic_drone_m3_guidance/core.hpp
 
 ```text
 17: enum class Phase {
@@ -1648,7 +1648,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 266:   std::uint64_t axis_session = 0, axis_sequence = 0;
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m3_guidance/src/core.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_guidance/src/core.cpp)
+crazyswarm2_ws/src/dynamic_drone_m3_guidance/src/core.cpp
 
 ```text
 5:   case Phase::IDLE:
@@ -1696,7 +1696,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 1445:   axis_sequence = o.frame_sequence;
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_m3_guidance/src/node.cpp]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_m3_guidance/src/node.cpp)
+crazyswarm2_ws/src/dynamic_drone_m3_guidance/src/node.cpp
 
 ```text
 70:     status_pub = create_publisher<Status>(status_topic, 10);
@@ -1731,7 +1731,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_camera_gateway
 
-[crazyswarm2_ws/src/dynamic_drone_camera_gateway/config/camera_gateway.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_camera_gateway/config/camera_gateway.yaml)
+crazyswarm2_ws/src/dynamic_drone_camera_gateway/config/camera_gateway.yaml
 
 ```text
 1: camera_gateway_node:
@@ -1747,7 +1747,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 11:     test_fault_injection_enabled: false
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_camera_gateway/dynamic_drone_camera_gateway/camera_gateway_node.py]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_camera_gateway/dynamic_drone_camera_gateway/camera_gateway_node.py)
+crazyswarm2_ws/src/dynamic_drone_camera_gateway/dynamic_drone_camera_gateway/camera_gateway_node.py
 
 ```text
 29:             'socket_timeout_s', 2.0).value)
@@ -1770,7 +1770,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 283:                 'last_frame_sequence': self.last_sequence,
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_camera_gateway/dynamic_drone_camera_gateway/native_protocol.py]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_camera_gateway/dynamic_drone_camera_gateway/native_protocol.py)
+crazyswarm2_ws/src/dynamic_drone_camera_gateway/dynamic_drone_camera_gateway/native_protocol.py
 
 ```text
 18:     'magic', 'version', 'kind', 'timestamp_source', 'event_type', 'encoding',
@@ -1792,7 +1792,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_crtp_adapter
 
-[crazyswarm2_ws/src/dynamic_drone_crtp_adapter/config/crtp_adapter.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_crtp_adapter/config/crtp_adapter.yaml)
+crazyswarm2_ws/src/dynamic_drone_crtp_adapter/config/crtp_adapter.yaml
 
 ```text
 1: /cf231/crtp_interface:
@@ -1809,7 +1809,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 12:     health_topic: /cf231/crtp/health
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_crtp_adapter/dynamic_drone_crtp_adapter/node.py]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_crtp_adapter/dynamic_drone_crtp_adapter/node.py)
+crazyswarm2_ws/src/dynamic_drone_crtp_adapter/dynamic_drone_crtp_adapter/node.py
 
 ```text
 20:         timeout_s = float(self.declare_parameter('telemetry_timeout_s', 1.0).value)
@@ -1824,7 +1824,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 74:             f'{self._attitude_topic}, {self._accel_topic}], timeout={timeout_s:.3f}s')
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_crtp_adapter/dynamic_drone_crtp_adapter/state_assembler.py]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_crtp_adapter/dynamic_drone_crtp_adapter/state_assembler.py)
+crazyswarm2_ws/src/dynamic_drone_crtp_adapter/dynamic_drone_crtp_adapter/state_assembler.py
 
 ```text
 31:     """Stores the latest valid shape of each block and evaluates freshness."""
@@ -1837,7 +1837,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 
 ### dynamic_drone_crtp_bringup
 
-[crazyswarm2_ws/src/dynamic_drone_crtp_bringup/config/crazyflies_sitl_a4_frozen.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_crtp_bringup/config/crazyflies_sitl_a4_frozen.yaml)
+crazyswarm2_ws/src/dynamic_drone_crtp_bringup/config/crazyflies_sitl_a4_frozen.yaml
 
 ```text
 1: fileversion: 3
@@ -1907,7 +1907,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 65:       confirmN: 3
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_crtp_bringup/config/marker_perception_competition_v3.yaml]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_crtp_bringup/config/marker_perception_competition_v3.yaml)
+crazyswarm2_ws/src/dynamic_drone_crtp_bringup/config/marker_perception_competition_v3.yaml
 
 ```text
 1: marker_perception_node:
@@ -1936,7 +1936,7 @@ CODE_VERIFIED: frozen vendor/sim_final/world.xml은 기존 큰 경기장과 마�
 24: 
 ```
 
-[crazyswarm2_ws/src/dynamic_drone_crtp_bringup/launch/m1_m2_m3_v2.launch.py]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyswarm2_ws/src/dynamic_drone_crtp_bringup/launch/m1_m2_m3_v2.launch.py)
+crazyswarm2_ws/src/dynamic_drone_crtp_bringup/launch/m1_m2_m3_v2.launch.py
 
 ```text
 1: """Full Startup/M1/M2/M3 v2 sequence, existing owner contracts."""

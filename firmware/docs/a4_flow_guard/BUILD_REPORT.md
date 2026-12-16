@@ -29,10 +29,10 @@ make -j8
 
 | Artifact | bytes | SHA256 |
 |---|---:|---|
-| [build/cf2.bin]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/build/cf2.bin) | 316296 | `0236ea99f38e527cd3f05c92d5509e5bb0b14c4f027ef1e7d95dbfc7a42af3a9` |
-| [build/cf2.elf]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/build/cf2.elf) | 5322772 | `18213db1c7f612ab5bb4a80adf41d28dc3ca55bf4b795f8b5c4b76ecdc25f0ac` |
-| [tools/dynamic_drone/a4/baseline/cf2.bin]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/tools/dynamic_drone/a4/baseline/cf2.bin) | 311072 | `2969147bef30fe1331ff321de9b849a771089bdfc6ca289c7d575eed0937505c` |
-| [tools/dynamic_drone/a4/baseline/cf2.elf]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/tools/dynamic_drone/a4/baseline/cf2.elf) | 5298676 | `5d157b03e6df58aa22682893d825b697983c6298f586943c81734ecfadecfee7` |
+| build/cf2.bin | 316296 | `0236ea99f38e527cd3f05c92d5509e5bb0b14c4f027ef1e7d95dbfc7a42af3a9` |
+| build/cf2.elf | 5322772 | `18213db1c7f612ab5bb4a80adf41d28dc3ca55bf4b795f8b5c4b76ecdc25f0ac` |
+| tools/dynamic_drone/a4/baseline/cf2.bin | 311072 | `2969147bef30fe1331ff321de9b849a771089bdfc6ca289c7d575eed0937505c` |
+| tools/dynamic_drone/a4/baseline/cf2.elf | 5298676 | `5d157b03e6df58aa22682893d825b697983c6298f586943c81734ecfadecfee7` |
 
 기존 검증 바이너리를 삭제하지 않았다. default run=LEGACY이고 모델 mode=Hybrid3/pad=.26m.
 

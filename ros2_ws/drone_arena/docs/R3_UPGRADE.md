@@ -81,13 +81,13 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 QT_QPA_PLATFORM=offscreen ../.venv/bin/python -
 
 가상 접근 결과: **53.006746초, 1,062표본**, CSV/JSON/YAML 생성 후 재읽기 일치. 끝 이벤트 `HANDOFF_ONLINE_TRACKING`, status=REFERENCE_ONLY, flight_authorized=false. 전체 실제 M1→M2→M3 비행 성공으로 해석하면 안 된다.
 
-- [검증 요약·파일 해시](../outputs/r3_validation_summary.json)
-- [시험 XML](../outputs/r3_tests.xml)
-- [출처 사진 대조](../outputs/r3_photo_provenance.json)
+- 검증 요약·파일 해시(저장소에 미포함)
+- 시험 XML(저장소에 미포함)
+- 출처 사진 대조(저장소에 미포함)
 - [기준 지도](../configs/r3_arena.json) / [가상 접근 체험](../configs/r3_demo.json)
-- [전체 편집 화면](../outputs/r3_editor_full.png) / [M3 화면](../outputs/r3_editor_m3.png)
-- [도로 편집](../outputs/r3_road_editor.png) / [로버 단독 재생](../outputs/r3_rover_preview.png)
-- [3D 시설](../outputs/r3_scene.3d.png) / [3D 가상 접근](../outputs/r3_demo_reference.3d.png)
-- [참고 CSV](../outputs/r3_demo_reference.csv) / [전체 지도 포함 JSON](../outputs/r3_demo_reference.json)
+- [전체 편집 화면](images/r3_editor_full.png) / M3 화면(저장소에 미포함)
+- 도로 편집(저장소에 미포함) / 로버 단독 재생(저장소에 미포함)
+- 3D 시설(저장소에 미포함) / 3D 가상 접근(저장소에 미포함)
+- 참고 CSV(저장소에 미포함) / 전체 지도 포함 JSON(저장소에 미포함)
 
 Qt 시험과 화면 캡처는 offscreen 환경에서 수행했다. 최종 선택 바인딩은 PyQt5이며, 도로 편집 창 열기·NaN 입력 거부·정상 수정·닫기 15회 반복도 프로세스 종료 코드 0으로 확인했다. 실기체·Radio 송신·현장 실측 검증은 하지 않았다. 실제 로버 조향/마찰/곡선 동역학, 연속적인 마커 시야 가림, 온라인 재계획/착륙, 사진 자동 3D 복원은 구현 범위 밖이다. 로버 도로 검사는 명목 차체와 5 cm 여유이며 드론의 ±30 cm 불확실성 보증을 로버 주행에 적용했다고 주장하지 않는다. 이전 인수인계 ZIP과 검증 보고서는 각 버전의 역사적 스냅샷으로 보존했다.

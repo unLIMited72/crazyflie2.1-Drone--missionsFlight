@@ -36,9 +36,9 @@ GUI에서 출발점을 선택하면 「수직 이륙을 경로에 포함」과 �
 
 22.5초, 451개 표본의 JSON/CSV/YAML을 실제 생성했다. GUI 속성에서 값을 편집하지 않고 읽었을 때 설정의 정밀도를 유지하는 것도 확인했다. 회귀 시험은 이륙·정확한 중심 통과, 다른 장애물 차단, 중심선 이탈·주변망 충돌, 바닥 예외 범위, 일반 30cm 모드의 거부, 너무 작은 통과 반경과 개구부·잘못된 초기 높이 거부를 포함한다.
 
-- [검증 XML](../outputs/gate_takeoff_tests.xml)
-- [CSV](../outputs/gate_takeoff_reference.csv) / [전체 JSON](../outputs/gate_takeoff_reference.json)
-- [3D 경로](../outputs/gate_takeoff_closeup.png)
+- 검증 XML(저장소에 미포함)
+- CSV(저장소에 미포함) / 전체 JSON(저장소에 미포함)
+- 3D 경로(저장소에 미포함)
 
 실제 기체 명령 송신은 구현·수행하지 않았다.
 

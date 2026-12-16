@@ -29,10 +29,10 @@
 ## 바로 확인할 산출물
 
 - [과거 v0.2.1 지도 샘플](../configs/beginner_arena.yaml): 마커 ID 미정, ±30cm 오차 포함.
-- [참고 CSV](../outputs/mission_reference.csv): 120초·2,401표본의 시간 궤적.
-- [통합 JSON](../outputs/mission_reference.json): 전체 지도·마커 정보·경로·시간 궤적.
-- [2D 그림](../outputs/mission_reference.2d.png), [3D 그림](../outputs/mission_reference.3d.png).
-- [지도 편집 화면](../outputs/editor_v2_map.png), [마커 속성 화면](../outputs/editor_v2_marker.png), [결과 화면](../outputs/editor_v2_result.png).
-- [시험 로그](../outputs/test_results.log), [JUnit XML](../outputs/test_results.xml), [수치 요약](../outputs/validation_summary.json).
+- 참고 CSV(저장소에 미포함): 120초·2,401표본의 시간 궤적.
+- 통합 JSON(저장소에 미포함): 전체 지도·마커 정보·경로·시간 궤적.
+- 2D 그림(저장소에 미포함), 3D 그림(저장소에 미포함).
+- 지도 편집 화면(저장소에 미포함), [마커 속성 화면](images/editor_v2_marker.png), [결과 화면](images/editor_v2_result.png).
+- 시험 로그(저장소에 미포함), JUnit XML(저장소에 미포함), 수치 요약(저장소에 미포함).
 
 CSV는 궤적 중심이며 모든 장애물 메타데이터를 포함하지 않는다. **지도와 모든 부착 마커까지 한 파일로 전달하려면 통합 JSON/YAML을 사용한다.** 모든 산출물은 `REFERENCE_ONLY`이며 비행 권한을 부여하지 않는다.

@@ -48,7 +48,7 @@ PYTHONPATH=src/crazyflie_aruco_drop_test python3 -m pytest src/crazyflie_aruco_d
 python3 tools/review_alignment_flights.py runs/aruco_drop/2026-11-18_20-04-57_7d25f356 runs/aruco_drop/2026-11-18_20-18-10_a505f655
 ```
 
-[마지막 비행 그래프](../../../results/alignment_20261118/2026-11-18_20-18-10_a505f655.png), [비교 수치](../../../results/alignment_20261118/summary.json), [50cm 및 종료 전진 모의 재생](../../../results/alignment_20261118/tof_replay_200457.json).
+마지막 비행 그래프(저장소에 미포함), 비교 수치(저장소에 미포함), 50cm 및 종료 전진 모의 재생(저장소에 미포함).
 
 비행 명령은 기존과 동일하다. 이 작업에서는 실비행/펌웨어 flash/무선 송신을 수행하지 않았다.
 

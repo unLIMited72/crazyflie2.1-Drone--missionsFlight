@@ -15,8 +15,8 @@ c) dd_health.o text576/data32/bss45, supervisor flag 및 호출부/linker overhe
 
 | 산출물 | bytes | SHA256 |
 |---|---:|---|
-| [build/cf2.bin]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/build/cf2.bin) | 311072 | `2969147bef30fe1331ff321de9b849a771089bdfc6ca289c7d575eed0937505c` |
-| [build/cf2.elf]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/build/cf2.elf) | 5298676 | `5d157b03e6df58aa22682893d825b697983c6298f586943c81734ecfadecfee7` |
+| build/cf2.bin | 311072 | `2969147bef30fe1331ff321de9b849a771089bdfc6ca289c7d575eed0937505c` |
+| build/cf2.elf | 5298676 | `5d157b03e6df58aa22682893d825b697983c6298f586943c81734ecfadecfee7` |
 
 ## 실행된 검사
 

@@ -96,32 +96,32 @@ combined emergency condition을 관찰한다. safety logic/Commander/PID 변경 
 
 | 경로/기능 | 소스 |
 |---|---|
-| Log TOC / blocks / packing | [src/modules/src/log.c:145]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/log.c) |
-| CRTP send queues | [src/modules/src/crtp.c:70]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/crtp.c) |
-| Radio transport | [src/hal/src/radiolink.c:48]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/hal/src/radiolink.c) |
-| Worker scheduling | [src/modules/src/worker.c:84]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/worker.c) |
-| Float state logs | [src/modules/src/stabilizer.c:732]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/stabilizer.c) |
-| State compression | [src/modules/src/stabilizer.c:133]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/stabilizer.c) |
-| Quaternion compression | [src/modules/interface/quatcompress.h:34]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/interface/quatcompress.h) |
-| World velocity externalization | [src/modules/src/kalman_core/kalman_core.c:783]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/kalman_core/kalman_core.c) |
-| EKF R matrix | [src/modules/src/kalman_core/kalman_core.c:736]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/kalman_core/kalman_core.c) |
-| Frame axes | [docs/functional-areas/lighthouse/terminology_definitions.md:21]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/docs/functional-areas/lighthouse/terminology_definitions.md) |
-| Flow task | [src/deck/drivers/src/flowdeck_v1v2.c:83]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c) |
-| PMW read | [src/drivers/src/pmw3901.c:218]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/drivers/src/pmw3901.c) |
-| SPI completion | [src/deck/api/deck_spi.c:224]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/deck/api/deck_spi.c) |
-| ToF read/restart | [src/deck/drivers/src/zranger2.c:65]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/deck/drivers/src/zranger2.c) |
-| ToF range log | [src/modules/src/range.c:37]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/range.c) |
-| ToF status codes | [src/lib/vl53l1/core/inc/vl53l1_def.h:502]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/lib/vl53l1/core/inc/vl53l1_def.h) |
-| Measurement queue | [src/modules/src/estimator/estimator.c:174]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/estimator/estimator.c) |
-| EKF task | [src/modules/src/estimator/estimator_kalman.c:217]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c) |
-| EKF reset | [src/modules/src/estimator/estimator_kalman.c:375]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c) |
-| Flow update | [src/modules/src/kalman_core/mm_flow.c:41]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/kalman_core/mm_flow.c) |
-| ToF update | [src/modules/src/kalman_core/mm_tof.c:28]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/kalman_core/mm_tof.c) |
-| Kalman bounds | [src/modules/src/kalman_supervisor.c:37]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/kalman_supervisor.c) |
-| Supervisor bitfield | [src/modules/src/supervisor.c:542]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/supervisor.c) |
-| Emergency conditions | [src/modules/src/supervisor.c:493]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/supervisor.c) |
-| Motor permission | [src/modules/src/supervisor.c:648]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/supervisor.c) |
-| Battery logs | [src/hal/src/pm_stm32f4.c:515]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/hal/src/pm_stm32f4.c) |
-| Battery state enum | [src/hal/interface/pm.h:38]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/hal/interface/pm.h) |
-| Health implementation | [src/modules/src/dd_health.c:8]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/src/modules/src/dd_health.c) |
-| Build instructions | [docs/building-and-flashing/build.md:88]($WORKSPACE/crazyflie_firmware/crazyflie-firmware/docs/building-and-flashing/build.md) |
+| Log TOC / blocks / packing | src/modules/src/log.c:145 |
+| CRTP send queues | src/modules/src/crtp.c:70 |
+| Radio transport | src/hal/src/radiolink.c:48 |
+| Worker scheduling | src/modules/src/worker.c:84 |
+| Float state logs | src/modules/src/stabilizer.c:732 |
+| State compression | src/modules/src/stabilizer.c:133 |
+| Quaternion compression | src/modules/interface/quatcompress.h:34 |
+| World velocity externalization | src/modules/src/kalman_core/kalman_core.c:783 |
+| EKF R matrix | src/modules/src/kalman_core/kalman_core.c:736 |
+| Frame axes | docs/functional-areas/lighthouse/terminology_definitions.md:21 |
+| Flow task | src/deck/drivers/src/flowdeck_v1v2.c:83 |
+| PMW read | src/drivers/src/pmw3901.c:218 |
+| SPI completion | src/deck/api/deck_spi.c:224 |
+| ToF read/restart | src/deck/drivers/src/zranger2.c:65 |
+| ToF range log | src/modules/src/range.c:37 |
+| ToF status codes | src/lib/vl53l1/core/inc/vl53l1_def.h:502 |
+| Measurement queue | src/modules/src/estimator/estimator.c:174 |
+| EKF task | src/modules/src/estimator/estimator_kalman.c:217 |
+| EKF reset | src/modules/src/estimator/estimator_kalman.c:375 |
+| Flow update | src/modules/src/kalman_core/mm_flow.c:41 |
+| ToF update | src/modules/src/kalman_core/mm_tof.c:28 |
+| Kalman bounds | src/modules/src/kalman_supervisor.c:37 |
+| Supervisor bitfield | src/modules/src/supervisor.c:542 |
+| Emergency conditions | src/modules/src/supervisor.c:493 |
+| Motor permission | src/modules/src/supervisor.c:648 |
+| Battery logs | src/hal/src/pm_stm32f4.c:515 |
+| Battery state enum | src/hal/interface/pm.h:38 |
+| Health implementation | src/modules/src/dd_health.c:8 |
+| Build instructions | docs/building-and-flashing/build.md:88 |

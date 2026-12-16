@@ -16,105 +16,105 @@ B ZIP: `radio/toc_cache/C8D86C1E.json`은 LogTocElement, `5FA6F22C.json`은 Para
 
 | 변수 | 자료형 | 단위 | 좌표계 | CRTP 가능 | 실제 TOC 확인 수준 | 코드 위치 / source pointer |
 |---|---|---|---|---|---|---|
-| `acc.x` | LOG_FLOAT | G | body specific force | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:577]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:577) `&sensorData.acc.x` |
-| `acc.y` | LOG_FLOAT | G | body specific force | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:582]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:582) `&sensorData.acc.y` |
-| `acc.z` | LOG_FLOAT | G | body specific force | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:587]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:587) `&sensorData.acc.z` |
-| `baro.asl` | LOG_FLOAT | m ASL | barometric reference | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:611]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:611) `&sensorData.baro.asl` |
-| `baro.temp` | LOG_FLOAT | degC | barometric reference | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:616]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:616) `&sensorData.baro.temperature` |
-| `baro.pressure` | LOG_FLOAT | mbar | barometric reference | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:621]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:621) `&sensorData.baro.pressure` |
-| `gyro.x` | LOG_FLOAT | deg/s | body sensor-aligned filtered axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:637]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:637) `&sensorData.gyro.x` |
-| `gyro.y` | LOG_FLOAT | deg/s | body sensor-aligned filtered axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:642]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:642) `&sensorData.gyro.y` |
-| `gyro.z` | LOG_FLOAT | deg/s | body sensor-aligned filtered axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:647]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:647) `&sensorData.gyro.z` |
-| `stateEstimate.x` | LOG_FLOAT | m | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:692]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:692) `&state.position.x` |
-| `stateEstimate.y` | LOG_FLOAT | m | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:697]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:697) `&state.position.y` |
-| `stateEstimate.z` | LOG_FLOAT | m | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:702]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:702) `&state.position.z` |
-| `stateEstimate.vx` | LOG_FLOAT | m/s | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:707]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:707) `&state.velocity.x` |
-| `stateEstimate.vy` | LOG_FLOAT | m/s | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:712]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:712) `&state.velocity.y` |
-| `stateEstimate.vz` | LOG_FLOAT | m/s | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:717]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:717) `&state.velocity.z` |
-| `stateEstimate.ax` | LOG_FLOAT | G (world; Z 중력 제거) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:722]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:722) `&state.acc.x` |
-| `stateEstimate.ay` | LOG_FLOAT | G (world; Z 중력 제거) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:727]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:727) `&state.acc.y` |
-| `stateEstimate.az` | LOG_FLOAT | G (world; Z 중력 제거) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:732]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:732) `&state.acc.z` |
-| `stateEstimate.roll` | LOG_FLOAT | deg (pitch legacy) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:737]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:737) `&state.attitude.roll` |
-| `stateEstimate.pitch` | LOG_FLOAT | deg (pitch legacy) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:742]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:742) `&state.attitude.pitch` |
-| `stateEstimate.yaw` | LOG_FLOAT | deg (pitch legacy) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:747]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:747) `&state.attitude.yaw` |
-| `stateEstimate.qx` | LOG_FLOAT | dimensionless | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:752]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:752) `&state.attitudeQuaternion.x` |
-| `stateEstimate.qy` | LOG_FLOAT | dimensionless | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:757]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:757) `&state.attitudeQuaternion.y` |
-| `stateEstimate.qz` | LOG_FLOAT | dimensionless | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:762]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:762) `&state.attitudeQuaternion.z` |
-| `stateEstimate.qw` | LOG_FLOAT | dimensionless | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:767]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:767) `&state.attitudeQuaternion.w` |
-| `stateEstimateZ.x` | LOG_INT16 | mm | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:782]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:782) `&stateCompressed.x` |
-| `stateEstimateZ.y` | LOG_INT16 | mm | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:787]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:787) `&stateCompressed.y` |
-| `stateEstimateZ.z` | LOG_INT16 | mm | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:792]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:792) `&stateCompressed.z` |
-| `stateEstimateZ.vx` | LOG_INT16 | mm/s | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:797]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:797) `&stateCompressed.vx` |
-| `stateEstimateZ.vy` | LOG_INT16 | mm/s | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:802]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:802) `&stateCompressed.vy` |
-| `stateEstimateZ.vz` | LOG_INT16 | mm/s | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:807]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:807) `&stateCompressed.vz` |
-| `stateEstimateZ.ax` | LOG_INT16 | mm/s² (az 중력 포함) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:812]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:812) `&stateCompressed.ax` |
-| `stateEstimateZ.ay` | LOG_INT16 | mm/s² (az 중력 포함) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:817]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:817) `&stateCompressed.ay` |
-| `stateEstimateZ.az` | LOG_INT16 | mm/s² (az 중력 포함) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:822]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:822) `&stateCompressed.az` |
-| `stateEstimateZ.quat` | LOG_UINT32 | packed uint32 | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:827]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:827) `&stateCompressed.quat` |
-| `stateEstimateZ.rateRoll` | LOG_INT16 | mrad/s (pitch 부호 주의) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:832]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:832) `&stateCompressed.rateRoll` |
-| `stateEstimateZ.ratePitch` | LOG_INT16 | mrad/s (pitch 부호 주의) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:837]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:837) `&stateCompressed.ratePitch` |
-| `stateEstimateZ.rateYaw` | LOG_INT16 | mrad/s (pitch 부호 주의) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [stabilizer.c:842]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/stabilizer.c:842) `&stateCompressed.rateYaw` |
-| `kalman.stateX` | LOG_FLOAT | m | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:404]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:404) `&coreData.S[KC_STATE_X]` |
-| `kalman.stateY` | LOG_FLOAT | m | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:410]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:410) `&coreData.S[KC_STATE_Y]` |
-| `kalman.stateZ` | LOG_FLOAT | m | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:416]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:416) `&coreData.S[KC_STATE_Z]` |
-| `kalman.statePX` | LOG_FLOAT | m/s | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:422]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:422) `&coreData.S[KC_STATE_PX]` |
-| `kalman.statePY` | LOG_FLOAT | m/s | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:428]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:428) `&coreData.S[KC_STATE_PY]` |
-| `kalman.statePZ` | LOG_FLOAT | m/s | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:434]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:434) `&coreData.S[KC_STATE_PZ]` |
-| `kalman.stateD0` | LOG_FLOAT | rad | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:438]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:438) `&coreData.S[KC_STATE_D0]` |
-| `kalman.stateD1` | LOG_FLOAT | rad | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:442]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:442) `&coreData.S[KC_STATE_D1]` |
-| `kalman.stateD2` | LOG_FLOAT | rad | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:446]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:446) `&coreData.S[KC_STATE_D2]` |
-| `kalman.varX` | LOG_FLOAT | m² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:450]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:450) `&coreData.P[KC_STATE_X][KC_STATE_X]` |
-| `kalman.varY` | LOG_FLOAT | m² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:454]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:454) `&coreData.P[KC_STATE_Y][KC_STATE_Y]` |
-| `kalman.varZ` | LOG_FLOAT | m² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:458]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:458) `&coreData.P[KC_STATE_Z][KC_STATE_Z]` |
-| `kalman.varPX` | LOG_FLOAT | (m/s)² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:462]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:462) `&coreData.P[KC_STATE_PX][KC_STATE_PX]` |
-| `kalman.varPY` | LOG_FLOAT | (m/s)² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:466]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:466) `&coreData.P[KC_STATE_PY][KC_STATE_PY]` |
-| `kalman.varPZ` | LOG_FLOAT | (m/s)² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:470]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:470) `&coreData.P[KC_STATE_PZ][KC_STATE_PZ]` |
-| `kalman.varD0` | LOG_FLOAT | rad² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:474]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:474) `&coreData.P[KC_STATE_D0][KC_STATE_D0]` |
-| `kalman.varD1` | LOG_FLOAT | rad² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:478]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:478) `&coreData.P[KC_STATE_D1][KC_STATE_D1]` |
-| `kalman.varD2` | LOG_FLOAT | rad² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:482]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:482) `&coreData.P[KC_STATE_D2][KC_STATE_D2]` |
-| `kalman.q0` | LOG_FLOAT | dimensionless | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:486]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:486) `&coreData.q[0]` |
-| `kalman.q1` | LOG_FLOAT | dimensionless | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:490]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:490) `&coreData.q[1]` |
-| `kalman.q2` | LOG_FLOAT | dimensionless | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:494]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:494) `&coreData.q[2]` |
-| `kalman.q3` | LOG_FLOAT | dimensionless | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [estimator_kalman.c:498]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_kalman.c:498) `&coreData.q[3]` |
-| `kalman_pred.predNX` | LOG_FLOAT | scaled flow pixels per integration interval | EKF flow model | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [mm_flow.c:113]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/kalman_core/mm_flow.c:113) `&predictedNX` |
-| `kalman_pred.predNY` | LOG_FLOAT | scaled flow pixels per integration interval | EKF flow model | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [mm_flow.c:119]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/kalman_core/mm_flow.c:119) `&predictedNY` |
-| `kalman_pred.measNX` | LOG_FLOAT | scaled flow pixels per integration interval | EKF flow model | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [mm_flow.c:125]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/kalman_core/mm_flow.c:125) `&measuredNX` |
-| `kalman_pred.measNY` | LOG_FLOAT | scaled flow pixels per integration interval | EKF flow model | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [mm_flow.c:131]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/kalman_core/mm_flow.c:131) `&measuredNY` |
-| `range.front` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [range.c:66]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/range.c:66) `&ranges[rangeFront]` |
-| `range.back` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [range.c:71]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/range.c:71) `&ranges[rangeBack]` |
-| `range.up` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [range.c:76]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/range.c:76) `&ranges[rangeUp]` |
-| `range.left` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [range.c:81]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/range.c:81) `&ranges[rangeLeft]` |
-| `range.right` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [range.c:86]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/range.c:86) `&ranges[rangeRight]` |
-| `range.zrange` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [range.c:91]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/range.c:91) `&ranges[rangeDown]` |
-| `motion.motion` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:266]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:266) `&currentMotion.motion` |
-| `motion.deltaX` | LOG_INT16 | sensor flow/frame | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:270]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:270) `&currentMotion.deltaX` |
-| `motion.deltaY` | LOG_INT16 | sensor flow/frame | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:274]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:274) `&currentMotion.deltaY` |
-| `motion.shutter` | LOG_UINT16 | sensor clock cycles | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:278]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:278) `&currentMotion.shutter` |
-| `motion.maxRaw` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:282]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:282) `&currentMotion.maxRawData` |
-| `motion.minRaw` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:286]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:286) `&currentMotion.minRawData` |
-| `motion.Rawsum` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:290]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:290) `&currentMotion.rawDataSum` |
-| `motion.outlierCount` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:294]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:294) `&outlierCount` |
-| `motion.squal` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:298]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:298) `&currentMotion.squal` |
-| `motion.std` | LOG_FLOAT | configured raw-flow noise scale | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [flowdeck_v1v2.c:302]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/deck/drivers/src/flowdeck_v1v2.c:302) `&stdFlow` |
-| `supervisor.info` | LOG_UINT16 | info bitmask; accNorm source-dependent | onboard state | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [supervisor.c:531]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/supervisor.c:531) `&supervisorMem.infoBitfield` |
-| `pm.vbat` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [pm_stm32f4.c:510]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:510) `&batteryVoltage` |
-| `pm.vbatMV` | LOG_UINT16 | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [pm_stm32f4.c:514]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:514) `&batteryVoltageMV` |
-| `pm.extVbat` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [pm_stm32f4.c:518]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:518) `&extBatteryVoltage` |
-| `pm.extVbatMV` | LOG_UINT16 | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [pm_stm32f4.c:522]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:522) `&extBatteryVoltageMV` |
-| `pm.extCurr` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [pm_stm32f4.c:526]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:526) `&extBatteryCurrent` |
-| `pm.chargeCurrent` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [pm_stm32f4.c:530]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:530) `&pmSyslinkInfo.chargeCurrent` |
-| `pm.state` | LOG_INT8 | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [pm_stm32f4.c:542]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:542) `&pmState` |
-| `pm.batteryLevel` | LOG_UINT8 | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | [pm_stm32f4.c:546]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:546) `&batteryLevel` |
-| `pm.temp` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 없음; 현재 UNKNOWN | [pm_stm32f4.c:551]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/hal/src/pm_stm32f4.c:551) `&temp` |
-| `tofSurface.raw` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:150]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:150) `&rawDistance` |
-| `tofSurface.corrected` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:151]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:151) `&correctedDistance` |
-| `tofSurface.innovation` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:152]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:152) `&rawInnovation` |
-| `tofSurface.corrInnov` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:153]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:153) `&correctedInnovation` |
-| `tofSurface.inferredH` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:154]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:154) `&inferredSurfaceHeight` |
-| `tofSurface.accepted` | LOG_UINT8 | boolean | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:155]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:155) `&measurementAccepted` |
-| `tofSurface.surface` | LOG_UINT8 | enum | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:156]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:156) `&classifiedSurface` |
-| `tofSurface.rejects` | LOG_UINT32 | count | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:157]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:157) `&rejectionCount` |
-| `tofSurface.switches` | LOG_UINT32 | count | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | [mm_tof.c:158]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/release/firmware_a4_v3/src/modules/src/kalman_core/mm_tof.c:158) `&switchCount` |
+| `acc.x` | LOG_FLOAT | G | body specific force | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:577 `&sensorData.acc.x` |
+| `acc.y` | LOG_FLOAT | G | body specific force | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:582 `&sensorData.acc.y` |
+| `acc.z` | LOG_FLOAT | G | body specific force | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:587 `&sensorData.acc.z` |
+| `baro.asl` | LOG_FLOAT | m ASL | barometric reference | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:611 `&sensorData.baro.asl` |
+| `baro.temp` | LOG_FLOAT | degC | barometric reference | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:616 `&sensorData.baro.temperature` |
+| `baro.pressure` | LOG_FLOAT | mbar | barometric reference | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:621 `&sensorData.baro.pressure` |
+| `gyro.x` | LOG_FLOAT | deg/s | body sensor-aligned filtered axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:637 `&sensorData.gyro.x` |
+| `gyro.y` | LOG_FLOAT | deg/s | body sensor-aligned filtered axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:642 `&sensorData.gyro.y` |
+| `gyro.z` | LOG_FLOAT | deg/s | body sensor-aligned filtered axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:647 `&sensorData.gyro.z` |
+| `stateEstimate.x` | LOG_FLOAT | m | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:692 `&state.position.x` |
+| `stateEstimate.y` | LOG_FLOAT | m | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:697 `&state.position.y` |
+| `stateEstimate.z` | LOG_FLOAT | m | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:702 `&state.position.z` |
+| `stateEstimate.vx` | LOG_FLOAT | m/s | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:707 `&state.velocity.x` |
+| `stateEstimate.vy` | LOG_FLOAT | m/s | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:712 `&state.velocity.y` |
+| `stateEstimate.vz` | LOG_FLOAT | m/s | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:717 `&state.velocity.z` |
+| `stateEstimate.ax` | LOG_FLOAT | G (world; Z 중력 제거) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:722 `&state.acc.x` |
+| `stateEstimate.ay` | LOG_FLOAT | G (world; Z 중력 제거) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:727 `&state.acc.y` |
+| `stateEstimate.az` | LOG_FLOAT | G (world; Z 중력 제거) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:732 `&state.acc.z` |
+| `stateEstimate.roll` | LOG_FLOAT | deg (pitch legacy) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:737 `&state.attitude.roll` |
+| `stateEstimate.pitch` | LOG_FLOAT | deg (pitch legacy) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:742 `&state.attitude.pitch` |
+| `stateEstimate.yaw` | LOG_FLOAT | deg (pitch legacy) | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:747 `&state.attitude.yaw` |
+| `stateEstimate.qx` | LOG_FLOAT | dimensionless | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:752 `&state.attitudeQuaternion.x` |
+| `stateEstimate.qy` | LOG_FLOAT | dimensionless | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:757 `&state.attitudeQuaternion.y` |
+| `stateEstimate.qz` | LOG_FLOAT | dimensionless | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:762 `&state.attitudeQuaternion.z` |
+| `stateEstimate.qw` | LOG_FLOAT | dimensionless | local EKF world/body orientation | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:767 `&state.attitudeQuaternion.w` |
+| `stateEstimateZ.x` | LOG_INT16 | mm | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:782 `&stateCompressed.x` |
+| `stateEstimateZ.y` | LOG_INT16 | mm | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:787 `&stateCompressed.y` |
+| `stateEstimateZ.z` | LOG_INT16 | mm | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:792 `&stateCompressed.z` |
+| `stateEstimateZ.vx` | LOG_INT16 | mm/s | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:797 `&stateCompressed.vx` |
+| `stateEstimateZ.vy` | LOG_INT16 | mm/s | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:802 `&stateCompressed.vy` |
+| `stateEstimateZ.vz` | LOG_INT16 | mm/s | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:807 `&stateCompressed.vz` |
+| `stateEstimateZ.ax` | LOG_INT16 | mm/s² (az 중력 포함) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:812 `&stateCompressed.ax` |
+| `stateEstimateZ.ay` | LOG_INT16 | mm/s² (az 중력 포함) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:817 `&stateCompressed.ay` |
+| `stateEstimateZ.az` | LOG_INT16 | mm/s² (az 중력 포함) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:822 `&stateCompressed.az` |
+| `stateEstimateZ.quat` | LOG_UINT32 | packed uint32 | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:827 `&stateCompressed.quat` |
+| `stateEstimateZ.rateRoll` | LOG_INT16 | mrad/s (pitch 부호 주의) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:832 `&stateCompressed.rateRoll` |
+| `stateEstimateZ.ratePitch` | LOG_INT16 | mrad/s (pitch 부호 주의) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:837 `&stateCompressed.ratePitch` |
+| `stateEstimateZ.rateYaw` | LOG_INT16 | mrad/s (pitch 부호 주의) | local EKF world; legacy pitch rate 주의 | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | stabilizer.c:842 `&stateCompressed.rateYaw` |
+| `kalman.stateX` | LOG_FLOAT | m | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:404 `&coreData.S[KC_STATE_X]` |
+| `kalman.stateY` | LOG_FLOAT | m | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:410 `&coreData.S[KC_STATE_Y]` |
+| `kalman.stateZ` | LOG_FLOAT | m | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:416 `&coreData.S[KC_STATE_Z]` |
+| `kalman.statePX` | LOG_FLOAT | m/s | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:422 `&coreData.S[KC_STATE_PX]` |
+| `kalman.statePY` | LOG_FLOAT | m/s | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:428 `&coreData.S[KC_STATE_PY]` |
+| `kalman.statePZ` | LOG_FLOAT | m/s | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:434 `&coreData.S[KC_STATE_PZ]` |
+| `kalman.stateD0` | LOG_FLOAT | rad | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:438 `&coreData.S[KC_STATE_D0]` |
+| `kalman.stateD1` | LOG_FLOAT | rad | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:442 `&coreData.S[KC_STATE_D1]` |
+| `kalman.stateD2` | LOG_FLOAT | rad | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:446 `&coreData.S[KC_STATE_D2]` |
+| `kalman.varX` | LOG_FLOAT | m² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:450 `&coreData.P[KC_STATE_X][KC_STATE_X]` |
+| `kalman.varY` | LOG_FLOAT | m² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:454 `&coreData.P[KC_STATE_Y][KC_STATE_Y]` |
+| `kalman.varZ` | LOG_FLOAT | m² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:458 `&coreData.P[KC_STATE_Z][KC_STATE_Z]` |
+| `kalman.varPX` | LOG_FLOAT | (m/s)² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:462 `&coreData.P[KC_STATE_PX][KC_STATE_PX]` |
+| `kalman.varPY` | LOG_FLOAT | (m/s)² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:466 `&coreData.P[KC_STATE_PY][KC_STATE_PY]` |
+| `kalman.varPZ` | LOG_FLOAT | (m/s)² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:470 `&coreData.P[KC_STATE_PZ][KC_STATE_PZ]` |
+| `kalman.varD0` | LOG_FLOAT | rad² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:474 `&coreData.P[KC_STATE_D0][KC_STATE_D0]` |
+| `kalman.varD1` | LOG_FLOAT | rad² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:478 `&coreData.P[KC_STATE_D1][KC_STATE_D1]` |
+| `kalman.varD2` | LOG_FLOAT | rad² | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:482 `&coreData.P[KC_STATE_D2][KC_STATE_D2]` |
+| `kalman.q0` | LOG_FLOAT | dimensionless | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:486 `&coreData.q[0]` |
+| `kalman.q1` | LOG_FLOAT | dimensionless | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:490 `&coreData.q[1]` |
+| `kalman.q2` | LOG_FLOAT | dimensionless | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:494 `&coreData.q[2]` |
+| `kalman.q3` | LOG_FLOAT | dimensionless | EKF internal | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | estimator_kalman.c:498 `&coreData.q[3]` |
+| `kalman_pred.predNX` | LOG_FLOAT | scaled flow pixels per integration interval | EKF flow model | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | mm_flow.c:113 `&predictedNX` |
+| `kalman_pred.predNY` | LOG_FLOAT | scaled flow pixels per integration interval | EKF flow model | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | mm_flow.c:119 `&predictedNY` |
+| `kalman_pred.measNX` | LOG_FLOAT | scaled flow pixels per integration interval | EKF flow model | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | mm_flow.c:125 `&measuredNX` |
+| `kalman_pred.measNY` | LOG_FLOAT | scaled flow pixels per integration interval | EKF flow model | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | mm_flow.c:131 `&measuredNY` |
+| `range.front` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | range.c:66 `&ranges[rangeFront]` |
+| `range.back` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | range.c:71 `&ranges[rangeBack]` |
+| `range.up` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | range.c:76 `&ranges[rangeUp]` |
+| `range.left` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | range.c:81 `&ranges[rangeLeft]` |
+| `range.right` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | range.c:86 `&ranges[rangeRight]` |
+| `range.zrange` | LOG_UINT16 | mm | sensor range direction | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | range.c:91 `&ranges[rangeDown]` |
+| `motion.motion` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:266 `&currentMotion.motion` |
+| `motion.deltaX` | LOG_INT16 | sensor flow/frame | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:270 `&currentMotion.deltaX` |
+| `motion.deltaY` | LOG_INT16 | sensor flow/frame | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:274 `&currentMotion.deltaY` |
+| `motion.shutter` | LOG_UINT16 | sensor clock cycles | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:278 `&currentMotion.shutter` |
+| `motion.maxRaw` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:282 `&currentMotion.maxRawData` |
+| `motion.minRaw` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:286 `&currentMotion.minRawData` |
+| `motion.Rawsum` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:290 `&currentMotion.rawDataSum` |
+| `motion.outlierCount` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:294 `&outlierCount` |
+| `motion.squal` | LOG_UINT8 | count/byte indicator | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:298 `&currentMotion.squal` |
+| `motion.std` | LOG_FLOAT | configured raw-flow noise scale | PMW3901 sensor axes | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | flowdeck_v1v2.c:302 `&stdFlow` |
+| `supervisor.info` | LOG_UINT16 | info bitmask; accNorm source-dependent | onboard state | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | supervisor.c:531 `&supervisorMem.infoBitfield` |
+| `pm.vbat` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | pm_stm32f4.c:510 `&batteryVoltage` |
+| `pm.vbatMV` | LOG_UINT16 | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | pm_stm32f4.c:514 `&batteryVoltageMV` |
+| `pm.extVbat` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | pm_stm32f4.c:518 `&extBatteryVoltage` |
+| `pm.extVbatMV` | LOG_UINT16 | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | pm_stm32f4.c:522 `&extBatteryVoltageMV` |
+| `pm.extCurr` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | pm_stm32f4.c:526 `&extBatteryCurrent` |
+| `pm.chargeCurrent` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | pm_stm32f4.c:530 `&pmSyslinkInfo.chargeCurrent` |
+| `pm.state` | LOG_INT8 | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | pm_stm32f4.c:542 `&pmState` |
+| `pm.batteryLevel` | LOG_UINT8 | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 있음; 현재 UNKNOWN | pm_stm32f4.c:546 `&batteryLevel` |
+| `pm.temp` | LOG_FLOAT | V/mV/A or state enum | power subsystem | 가능(빌드 조건부) | B cache 없음; 현재 UNKNOWN | pm_stm32f4.c:551 `&temp` |
+| `tofSurface.raw` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:150 `&rawDistance` |
+| `tofSurface.corrected` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:151 `&correctedDistance` |
+| `tofSurface.innovation` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:152 `&rawInnovation` |
+| `tofSurface.corrInnov` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:153 `&correctedInnovation` |
+| `tofSurface.inferredH` | LOG_FLOAT | m | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:154 `&inferredSurfaceHeight` |
+| `tofSurface.accepted` | LOG_UINT8 | boolean | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:155 `&measurementAccepted` |
+| `tofSurface.surface` | LOG_UINT8 | enum | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:156 `&classifiedSurface` |
+| `tofSurface.rejects` | LOG_UINT32 | count | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:157 `&rejectionCount` |
+| `tofSurface.switches` | LOG_UINT32 | count | EKF ToF model | SITL 조건부 | B cache 없음; 현재 UNKNOWN | mm_tof.c:158 `&switchCount` |
 
 ## 변수의 물리적 의미와 사용 목적
 
@@ -140,19 +140,19 @@ B ZIP: `radio/toc_cache/C8D86C1E.json`은 LogTocElement, `5FA6F22C.json`은 Para
 
 ## 추가 조건부 로그와 해석
 
-- [posEstAlt 정의 position_estimator_altitude.c:127]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/position_estimator_altitude.c:127): `LOG_ADD(LOG_FLOAT, estimatedZ, &state.estimatedZ)`
-- [posEstAlt 정의 position_estimator_altitude.c:128]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/position_estimator_altitude.c:128): `LOG_ADD(LOG_FLOAT, estVZ, &state.estimatedVZ)`
-- [posEstAlt 정의 position_estimator_altitude.c:129]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/position_estimator_altitude.c:129): `LOG_ADD(LOG_FLOAT, velocityZ, &state.velocityZ)`
-- [sensorFilter 정의 estimator_ukf.c:1572]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1572): `LOG_ADD(LOG_FLOAT, dxPx, &meas_NX)`
-- [sensorFilter 정의 estimator_ukf.c:1573]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1573): `LOG_ADD(LOG_FLOAT, dyPx, &meas_NY)`
-- [sensorFilter 정의 estimator_ukf.c:1574]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1574): `LOG_ADD(LOG_FLOAT, dxPxPred, &pred_NX)`
-- [sensorFilter 정의 estimator_ukf.c:1575]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1575): `LOG_ADD(LOG_FLOAT, dyPxPred, &pred_NY)`
-- [sensorFilter 정의 estimator_ukf.c:1576]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1576): `LOG_ADD(LOG_FLOAT, distPred, &predDist)`
-- [sensorFilter 정의 estimator_ukf.c:1577]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1577): `LOG_ADD(LOG_FLOAT, distMeas, &measDist)`
-- [sensorFilter 정의 estimator_ukf.c:1578]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1578): `LOG_ADD(LOG_FLOAT, baroHeight, &baroOut)`
-- [sensorFilter 정의 estimator_ukf.c:1579]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1579): `LOG_ADD(LOG_FLOAT, innoChFlow_x, &innoCheckFlow_x)`
-- [sensorFilter 정의 estimator_ukf.c:1580]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1580): `LOG_ADD(LOG_FLOAT, innoChFlow_y, &innoCheckFlow_y)`
-- [sensorFilter 정의 estimator_ukf.c:1581]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1581): `LOG_ADD(LOG_FLOAT, innoChTof, &innoCheckTof)`
-- [sensorFilter 정의 estimator_ukf.c:1582]($WORKSPACE/Drone/Dynamic-Drone-Mission-SITL/crazyflie-firmware/src/modules/src/estimator/estimator_ukf.c:1582): `LOG_ADD(LOG_FLOAT, distTWR, &distanceTWR)`
+- posEstAlt 정의 position_estimator_altitude.c:127: `LOG_ADD(LOG_FLOAT, estimatedZ, &state.estimatedZ)`
+- posEstAlt 정의 position_estimator_altitude.c:128: `LOG_ADD(LOG_FLOAT, estVZ, &state.estimatedVZ)`
+- posEstAlt 정의 position_estimator_altitude.c:129: `LOG_ADD(LOG_FLOAT, velocityZ, &state.velocityZ)`
+- sensorFilter 정의 estimator_ukf.c:1572: `LOG_ADD(LOG_FLOAT, dxPx, &meas_NX)`
+- sensorFilter 정의 estimator_ukf.c:1573: `LOG_ADD(LOG_FLOAT, dyPx, &meas_NY)`
+- sensorFilter 정의 estimator_ukf.c:1574: `LOG_ADD(LOG_FLOAT, dxPxPred, &pred_NX)`
+- sensorFilter 정의 estimator_ukf.c:1575: `LOG_ADD(LOG_FLOAT, dyPxPred, &pred_NY)`
+- sensorFilter 정의 estimator_ukf.c:1576: `LOG_ADD(LOG_FLOAT, distPred, &predDist)`
+- sensorFilter 정의 estimator_ukf.c:1577: `LOG_ADD(LOG_FLOAT, distMeas, &measDist)`
+- sensorFilter 정의 estimator_ukf.c:1578: `LOG_ADD(LOG_FLOAT, baroHeight, &baroOut)`
+- sensorFilter 정의 estimator_ukf.c:1579: `LOG_ADD(LOG_FLOAT, innoChFlow_x, &innoCheckFlow_x)`
+- sensorFilter 정의 estimator_ukf.c:1580: `LOG_ADD(LOG_FLOAT, innoChFlow_y, &innoCheckFlow_y)`
+- sensorFilter 정의 estimator_ukf.c:1581: `LOG_ADD(LOG_FLOAT, innoChTof, &innoCheckTof)`
+- sensorFilter 정의 estimator_ukf.c:1582: `LOG_ADD(LOG_FLOAT, distTWR, &distanceTWR)`
 
 sensorFilter 는 UKF 실험경로로서 EKF 활성상태에서유효진단이라고가정하지않는다. B Log cache 에는 sensorFilter 가없고현재 live 는 UNKNOWN 이다. posEstAlt3 개는 B cache 에있으나이는별도 altitude estimator 의값이며활성 EKFz 대신쓰지않는다. Frozen A4 의 kalman_pred.surfaceH/relativeH 는 SITLheight 연계추가로그로 standard B cache 에없다. 상세목적은 SQ03/SQ04 를참조한다. outlierCount 의최근율은 wrap/reset·256 이상누적모호성을해소할수있는조건에서만계산한다.
