@@ -19,7 +19,11 @@
 
 패치에는 각 기능의 오프라인 단위 테스트(`tools/tof_guard/tests`, `tools/landing/tests`, `tools/m3/tests`, `tools/dynamic_drone/tests`)도 포함되어 있습니다.
 
-## 빌드·플래시
+## 빌드된 바이너리
+
+[Release v1.0.0](https://github.com/unLIMited72/crazyflie2.1-Drone--missionsFlight/releases/tag/v1.0.0)에 패치별 빌드 결과 5종(`cf2_baseline_v2_tof_guard.bin`, `cf2_landing_a_log.bin`, `cf2_landing_b_brake.bin`, `cf2_m3_candidate.bin`, `cf2_a4_pad_only.bin`)과 SHA256SUMS가 있습니다.
+
+## 직접 빌드·플래시
 
 ```bash
 # 빌드 도구: arm-none-eabi-gcc (bitcraze 문서 참고)
@@ -45,7 +49,7 @@ cfloader flash build/cf2.bin stm32-fw -w radio://0/82/2M/E7E7E7E777   # cfloader
 |---|---|
 | `docs/` | 텔레메트리 인터페이스 사양, 센서 상태 설계, 빌드 검증, 소스 감사, 호스트 수신기 가이드, A4 설계·검증 문서 |
 | `telemetry_host/` | 호스트 측 **읽기 전용** 텔레메트리 도구: `dd_telemetry_receiver.py`(CRTP 로그 수신 → JSONL), `dd_telemetry_health.py`, `dd_flight_readiness.py`(이륙 전 정지·추정 상태 판정), `inspect_toc.py`(로그 TOC 조회), `dd_telemetry_selftest.py` |
-| `landing_flash_kit/` | 착륙 A 펌웨어 설치 키트 스크립트(`setup_tools.py`, `flash_landing_a.py`)와 트리거 문서. **`firmware/cf2.bin`은 포함되지 않음** — 위 방법으로 `landing_a.patch`를 빌드해 `landing_flash_kit/firmware/cf2.bin`에 두고 사용 |
+| `landing_flash_kit/` | 착륙 A 펌웨어 설치 키트 스크립트(`setup_tools.py`, `flash_landing_a.py`)와 트리거 문서. 바이너리는 [Release v1.0.0](https://github.com/unLIMited72/crazyflie2.1-Drone--missionsFlight/releases/tag/v1.0.0)의 `cf2_landing_a_log.bin`을 `landing_flash_kit/firmware/cf2.bin`으로 받아 사용 |
 
 `ros2_ws/tools/radio_preflight`는 `telemetry_host/dd_telemetry_receiver.py`를 사용합니다
 (`CF_TELEMETRY_PYTHON`, `CF_TELEMETRY_RECEIVER`, `CF_URI` 환경 변수로 변경 가능).

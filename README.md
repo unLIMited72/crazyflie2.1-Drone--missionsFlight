@@ -338,7 +338,7 @@ cfloader flash build/cf2.bin stm32-fw -w radio://0/82/2M/E7E7E7E777   # cfloader
 ```
 
 각 변형의 설계·빌드·플래시·검증 문서는 `firmware/variants/<변형>/` 와 `firmware/docs/` 에 있습니다.
-빌드된 `cf2.bin`/`cf2.elf`는 저장소에 포함하지 않았습니다 (필요 시 GitHub Release 첨부 권장).
+**빌드된 펌웨어(`cf2_*.bin`, 디버깅용 ELF)는 [Release v1.0.0](https://github.com/unLIMited72/crazyflie2.1-Drone--missionsFlight/releases/tag/v1.0.0)에서 받을 수 있습니다.** 직접 빌드하지 않고 바로 플래시할 수 있습니다.
 상세: [`firmware/README.md`](firmware/README.md)
 
 ## 카메라 보정
@@ -363,7 +363,7 @@ K = [[94.9075, 0, 82.1223], [0, 94.9882, 82.0845], [0, 0, 1]]   D = [-0.07975, 0
 | 착륙 펌웨어 A/B | 빌드·오프라인 검사 완료, 실비행 검증 필요 |
 | 카메라 보정 | 세션 간 초점거리 차이(약 87 px vs 95 px) 미해결 — 거리 정확도 확인 필요 |
 
-알려진 개선 과제: 마커→게이트 구간의 ALIGN/REACQUIRE 시간 단축(관측 후보 안정성), 착륙 종료 판정, 카메라 외부 변환 측정.
+알려진 문제와 할 일은 [Issues](https://github.com/unLIMited72/crazyflie2.1-Drone--missionsFlight/issues)에 정리되어 있습니다. 주요 과제: 마커→게이트 구간의 ALIGN/REACQUIRE 시간 단축(관측 후보 안정성), 착륙 종료 판정, 카메라 외부 변환 측정.
 자세한 기록: [`ros2_ws/docs/FLIGHT_RECORDS.md`](ros2_ws/docs/FLIGHT_RECORDS.md), [`ros2_ws/docs/ARCHITECTURE.md`](ros2_ws/docs/ARCHITECTURE.md)
 
 ## 문서 안내
