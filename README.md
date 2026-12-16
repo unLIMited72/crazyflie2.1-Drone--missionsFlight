@@ -14,7 +14,8 @@ ROS 2 Humble 위에서 **호스트 PC의 영상 인지 + 무선 속도/높이 �
 | [`docs/`](docs/) | 아키텍처 연구 문서(M1~M3 재설계) |
 
 > ⚠️ **안전 고지** — 이 저장소의 일부 명령은 실제 ARM·이륙·비행 명령을 송신합니다.
-> 모든 비행 스크립트는 기본값이 *오프라인 준비/검사*이며, 실제 비행은 `--fly` 또는 `fly_*` 스크립트를 명시해야 합니다.
+> `ros2_ws/tools`의 `*_from_json.sh`는 기본값이 *오프라인 준비/검사*이며, 실제 비행은 `--fly` 또는 `fly_*` 스크립트를 명시해야 합니다.
+> **단, [`flight_tests/`](flight_tests/)의 스크립트는 옵션 없이 실행해도 즉시 이륙·비행합니다.**
 > 연구·개발용 코드이며 **전체 경기 무인 완주가 검증된 상태가 아닙니다**(아래 [개발 현황](#개발-현황) 참고).
 > 반드시 안전망이 있는 공간에서, 수동 회수 절차를 준비한 상태로 시험하세요.
 
@@ -318,7 +319,7 @@ cd ros2_ws/drone_arena
 
 ## 펌웨어
 
-`firmware/patches/`의 패치는 모두 **[bitcraze/crazyflie-firmware](https://github.com/bitcraze/crazyflie-firmware) 커밋 `d794c5ca`** 기준이며 서로 독립적인(누적형) 변형입니다.
+`firmware/patches/`의 패치는 모두 **[bitcraze/crazyflie-firmware](https://github.com/bitcraze/crazyflie-firmware) 커밋 `d794c5ca`** 기준이며 서로 독립적인 변형입니다(여러 패치를 겹쳐 적용하지 않습니다).
 
 | 패치 | 변형 | 주요 내용 |
 |---|---|---|
@@ -337,6 +338,8 @@ make cf2_defconfig && make -j$(nproc)          # → build/cf2.bin
 cfloader flash build/cf2.bin stm32-fw -w radio://0/82/2M/E7E7E7E777   # cfloader는 cflib에 포함
 ```
 
+위 예시는 `baseline_tof_guard.patch`입니다. **M3 착륙을 기본값(`--landing-backend firmware_a`)으로 실행하려면 대신 `landing_a.patch`(프로파일 A)를 빌드·플래시**해야 합니다.
+
 각 변형의 설계·빌드·플래시·검증 문서는 `firmware/variants/<변형>/` 와 `firmware/docs/` 에 있습니다.
 **빌드된 펌웨어(`cf2_*.bin`, 디버깅용 ELF)는 [Release v1.0.0](https://github.com/unLIMited72/crazyflie2.1-Drone--missionsFlight/releases/tag/v1.0.0)에서 받을 수 있습니다.** 직접 빌드하지 않고 바로 플래시할 수 있습니다.
 상세: [`firmware/README.md`](firmware/README.md)
@@ -346,7 +349,7 @@ cfloader flash build/cf2.bin stm32-fw -w radio://0/82/2M/E7E7E7E777   # cfloader
 AI-deck HM01B0 160×160 영상의 내부 파라미터(K, D)를 6 cm 체커보드(5×4 내부 코너)로 보정했습니다.
 
 ```text
-K = [[94.9075, 0, 82.1223], [0, 94.9882, 82.0845], [0, 0, 1]]   D = [-0.07975, 0, 0, 0, 0]
+K = [[92.6744, 0, 79.8739], [0, 92.6162, 80.5760], [0, 0, 1]]   D = [-0.06966, 0, 0, 0, 0]
 ```
 
 - 런타임이 사용하는 값: `ros2_ws/config/camera_raw.json`
@@ -357,7 +360,7 @@ K = [[94.9075, 0, 82.1223], [0, 94.9882, 82.0845], [0, 0, 1]]   D = [-0.07975, 0
 
 | 항목 | 상태 |
 |---|---|
-| M1 마커 → 게이트 통과 | 실비행에서 과제 완료 확인 (`m1_sequence_4VrXWE`: 마커 ID 0 접근 오차 약 8.3 cm, 게이트 통과·2초 정지). 단, 착륙 중 `landing_negative_height_error`로 종료 → **과제 완료 ≠ 비행 성공** |
+| M1 마커 → 게이트 통과 | 실비행에서 과제 완료 확인 (`m1_sequence_4VrXWE`: 마커 ID 0 접근 오차 약 8.3 cm, 게이트 통과·2초 정지, [기록](ros2_ws/docs/ARCHITECTURE.md)). 단, 착륙 중 `landing_negative_height_error`로 종료 → **과제 완료 ≠ 비행 성공** |
 | M1 → M2 연속 | ROS 노드 체인 구현·실기체 시험 진행 |
 | M1 → M2 → M3 | 오프라인 검증만 수행. 실제 전체 주행, 이동 로버 착륙은 **미검증** |
 | 착륙 펌웨어 A/B | 빌드·오프라인 검사 완료, 실비행 검증 필요 |

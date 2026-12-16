@@ -1,6 +1,6 @@
 # Crazyflie M1·M2 워크스페이스
 
-현재 주 실행 경로는 **JSON의 마커 목록 순회 → 선택적 마지막 게이트 통과 → 정지 확인 → 착륙·시동 종료**입니다. 마커 개수·ID·위치는 JSON에서 가져오며, 마커 없는 게이트 단독 시험과 마커만 있는 시험도 같은 런타임을 사용합니다. 별도 연속 실행기는 M1 개구부 통과 후 M2 사각 링 5개를 통과하고 착륙합니다. M3 4m×7m 도로·건물은 편집기에 복원되어 있으며, M3 실비행 제어는 포함하지 않습니다.
+현재 주 실행 경로는 **JSON의 마커 목록 순회 → 선택적 마지막 게이트 통과 → 정지 확인 → 착륙·시동 종료**입니다. 마커 개수·ID·위치는 JSON에서 가져오며, 마커 없는 게이트 단독 시험과 마커만 있는 시험도 같은 런타임을 사용합니다. 별도 연속 실행기는 M1 개구부 통과 후 M2 사각 링 5개를 통과하고 착륙합니다. M3 4m×7m 도로·건물은 편집기에 복원되어 있습니다. M3 로버 착륙 노드(`cf_mission3`)와 [M1→M2→M3 실행 경로](docs/M1_M2_M3_SEQUENCE.md)도 포함되어 있으나, 오프라인 검증만 했고 실비행은 검증되지 않았습니다.
 
 ```bash
 cd ros2_ws
@@ -35,7 +35,7 @@ M1 / M2 / coordinator / 공통 IO를 별도 ROS2 노드로 실행합니다. [통
 ```bash
 cd ros2_ws
 source /opt/ros/humble/setup.bash
-colcon build --packages-select cf_mission1 cf_mission2
+colcon build --packages-select cf_mission1 cf_mission2 cf_mission3 crazyflie_aruco_drop_test
 source install/setup.bash
 ./tools/check_m1_config
 ```

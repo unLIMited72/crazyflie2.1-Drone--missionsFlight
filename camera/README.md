@@ -6,14 +6,14 @@ AI-deck 1.1 (GAP8 + Himax HM01B0) 영상은 NanoCockpit 스트리머로 **160×1
 ## 현재 사용 값 (잠정)
 
 ```text
-K = [[94.9075493788, 0,            82.1223253865],
-     [0,             94.9881862670, 82.0845015966],
+K = [[92.6743537894, 0,            79.8738736780],
+     [0,             92.6162030660, 80.5759853027],
      [0,             0,             1]]
-D = [-0.0797535014735, 0, 0, 0, 0]      # k1,k2,p1,p2,k3 (k2 이후는 모델 선택으로 0 고정)
+D = [-0.0696625441755, 0, 0, 0, 0]      # k1,k2,p1,p2,k3 (k2 이후는 모델 선택으로 0 고정)
 ```
 
-- 학습 80장 RMS 0.152 px, 고정 검증 5장 RMS 0.203 px
-- **한계:** 과거 세션(fx ≈ 87 px)과 최신 세션(fx ≈ 95 px)의 초점거리 차이가 해결되지 않았습니다. 실제 거리 정확도는 현장 검증이 필요합니다.
+- 학습 64장 RMS 0.130 px, 검증 16장 RMS 0.119 px (같은 촬영 세션에서 분리)
+- **한계:** 과거 세션(fx ≈ 87 px)과 이후 세션(fx ≈ 93~95 px)의 초점거리 차이가 해결되지 않았습니다. 실제 거리 정확도는 현장 검증이 필요합니다.
 - ROS 런타임이 읽는 파일: `ros2_ws/config/camera_raw.json`
 
 ## 구성
@@ -23,7 +23,7 @@ D = [-0.0797535014735, 0, 0, 0, 0]      # k1,k2,p1,p2,k3 (k2 이후는 모델 �
 | `calibration/watch.py` | 녹화 세션(`dataset/*/camera_raw/*.png`)을 감시하며 6 cm 체커보드(5×4 내부 코너)를 자동 검출·선별하고 K, D를 실시간 재추정. 결과는 `live_calibration/`(views.json, status.json, view_*.png) |
 | `calibration/validate_capture.py` | 선별된 보정 영상을 다시 검사해 최종 보정 세트를 고르고 검증 보고서 생성 |
 | `calibration/result_20261116/` | 최종 결과: `camera_params.json`, `camera_info_raw.yaml`(ROS CameraInfo), `camera_160x160.npz`, `validation_report.json`, `mission_camera.py`(로드 헬퍼), 보고서 `CAMERA_CALIBRATION_KO.md` |
-| `perception_handoff/` | 인지 개발용 보정 패키지: 원본/왜곡보정 K·D(`calibration/*.yaml`), 카메라 사양(`hardware/camera_spec.json`), 예제(`examples/rectify.py`, `examples/verify_bundle.py`), 보정 재현 스크립트(`reproduction/calibration_scripts/`), 인지 적용 가이드(`docs/PERCEPTION_GUIDE_KO.md`), 품질·이력(`docs/QUALITY_AND_HISTORY_KO.md`) |
+| `perception_handoff/` | 인지 개발용 보정 패키지(**이전 보정값** fx ≈ 94.9 기준): 원본/왜곡보정 K·D(`calibration/*.yaml`), 카메라 사양(`hardware/camera_spec.json`), 예제(`examples/rectify.py`, `examples/verify_bundle.py`), 보정 재현 스크립트(`reproduction/calibration_scripts/`), 인지 적용 가이드(`docs/PERCEPTION_GUIDE_KO.md`), 품질·이력(`docs/QUALITY_AND_HISTORY_KO.md`) |
 | `gap8_patches/auto_exposure.patch` | [bitcraze/aideck-gap8-examples](https://github.com/bitcraze/aideck-gap8-examples) `322361f1` 의 `nanocockpit/examples/streamer` 에 Himax 자동 노출을 켜는 패치 |
 
 ## 사용법

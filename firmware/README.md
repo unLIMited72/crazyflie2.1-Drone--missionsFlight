@@ -34,7 +34,7 @@ git submodule update --init --recursive
 git apply ../crazyflie2.1-Drone--missionsFlight/firmware/patches/landing_a.patch
 
 make cf2_defconfig
-make -j"$(nproc)"                      # landing_a.patch는 프로파일 지정 필요: make KCFLAGS=-DLANDING_PROFILE=1 (A) / =2 (B)
+make -j"$(nproc)"                      # landing_a.patch는 기본이 프로파일 1(A). B는 make KCFLAGS=-DLANDING_PROFILE=2
 
 pip install cflib==0.1.34
 cfloader flash build/cf2.bin stm32-fw -w radio://0/82/2M/E7E7E7E777   # cfloader는 cflib에 포함
