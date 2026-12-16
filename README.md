@@ -33,6 +33,7 @@ ROS 2 Humble 위에서 **호스트 PC의 영상 인지 + 무선 속도/높이 �
 9. [카메라 보정](#카메라-보정)
 10. [개발 현황](#개발-현황)
 11. [문서 안내](#문서-안내)
+12. [기여자](#기여자)
 
 ---
 
@@ -376,6 +377,16 @@ K = [[94.9075, 0, 82.1223], [0, 94.9882, 82.0845], [0, 0, 1]]   D = [-0.07975, 0
 | 착륙 추력 펌웨어 사양 | [`BASELINE_V2_LANDING_THRUST_FIRMWARE_SPEC_KO.md`](ros2_ws/docs/BASELINE_V2_LANDING_THRUST_FIRMWARE_SPEC_KO.md) |
 | 편집기 구조·알고리즘·데이터 규격 | [`drone_arena/docs/`](ros2_ws/drone_arena/docs/README.md) |
 | 아키텍처 연구 (M1~M3 재설계) | [`docs/architecture_study/`](docs/architecture_study/) |
+
+## 기여자
+
+<table>
+  <tr>
+    <td align="center"><a href="https://github.com/unLIMited72"><img src="https://github.com/unLIMited72.png" width="90" alt="unLIMited72"/><br/><sub><b>unLIMited72</b></sub></a><br/>프로젝트 리드</td>
+    <td align="center"><a href="https://github.com/username1214"><img src="https://github.com/username1214.png" width="90" alt="username1214"/><br/><sub><b>이건우</b></sub></a><br/><a href="https://github.com/username1214">@username1214</a></td>
+    <td align="center"><a href="https://github.com/Carrot1ike"><img src="https://github.com/Carrot1ike.png" width="90" alt="Carrot1ike"/><br/><sub><b>박차니</b></sub></a><br/><a href="https://github.com/Carrot1ike">@Carrot1ike</a></td>
+  </tr>
+</table>
 
 ## 라이선스
 
